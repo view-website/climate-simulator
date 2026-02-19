@@ -1964,8 +1964,10 @@
       overflow: hidden;
       position: relative;
       isolation: isolate;
-      background: radial-gradient(circle at 42% 32%, rgba(150, 184, 206, 0.28) 0%, rgba(23, 35, 44, 0.96) 72%);
-      border: 1px solid rgba(245, 240, 232, 0.14)
+      background:
+        radial-gradient(circle at 50% 42%, rgba(42, 44, 48, 0.95) 0%, rgba(27, 30, 35, 0.94) 42%, rgba(17, 19, 23, 0.9) 68%, rgba(12, 13, 16, 0.86) 100%),
+        linear-gradient(160deg, rgba(24, 26, 30, 0.58), rgba(36, 33, 28, 0.46));
+      border: 1px solid rgba(169, 145, 101, 0.2)
     }
 
     .globe-container::before {
@@ -1973,8 +1975,8 @@
       position: absolute;
       inset: 0;
       background:
-        radial-gradient(circle at 72% 18%, rgba(255, 255, 255, 0.1), transparent 42%),
-        linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.08));
+        radial-gradient(circle at 70% 18%, rgba(232, 211, 166, 0.12), transparent 44%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.04), rgba(169, 145, 101, 0.07));
       pointer-events: none;
       z-index: 1
     }
@@ -2030,9 +2032,9 @@
     }
 
     .atlas-local-sphere.atlas-canvas-active {
-      background: radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.86) 0%, rgba(245, 240, 232, 0.98) 58%, rgba(228, 220, 208, 0.98) 100%);
-      border-color: rgba(139, 111, 71, 0.22);
-      box-shadow: inset -28px -28px 64px rgba(93, 74, 50, 0.18), inset 16px 16px 40px rgba(255, 255, 255, 0.5), 0 20px 54px rgba(32, 25, 16, 0.22);
+      background: radial-gradient(circle at 34% 26%, rgba(53, 55, 59, 0.96) 0%, rgba(33, 36, 41, 0.99) 58%, rgba(20, 22, 27, 0.99) 100%);
+      border-color: rgba(169, 145, 101, 0.24);
+      box-shadow: inset -22px -22px 48px rgba(0, 0, 0, 0.28), inset 12px 12px 28px rgba(169, 145, 101, 0.08), 0 16px 42px rgba(0, 0, 0, 0.3);
     }
 
     .atlas-local-sphere::before {
@@ -4271,16 +4273,24 @@
     function getCountryColor(code, metric) {
       const v = getScenarioAdjustedRisk(code, metric);
       if (metric === 'renewable') {
-        // Theme-matched green/earth ramp for renewables
-        const g = Math.round(112 + v * 78);
-        const r = Math.round(92 + (1 - v) * 52);
-        const b = Math.round(76 + (1 - v) * 44);
+        // Charcoal-gold muted variant for renewable view
+        const r = Math.round(120 + v * 20);
+        const g = Math.round(116 + v * 28);
+        const b = Math.round(98 + v * 14);
         return [r / 255, g / 255, b / 255];
       }
-      // Theme-matched warm ramp: earth -> amber -> ember
-      const r = Math.min(1, 0.48 + v * 0.32);
-      const g = Math.max(0, 0.42 - v * 0.18);
-      const b = Math.max(0, 0.30 - v * 0.18);
+      // Graphite -> warm pewter -> muted gold (subtle, low-saturation)
+      if (v < 0.5) {
+        const t = v / 0.5;
+        const r = (70 + (108 - 70) * t) / 255;
+        const g = (74 + (98 - 74) * t) / 255;
+        const b = (82 + (96 - 82) * t) / 255;
+        return [r, g, b];
+      }
+      const t = (v - 0.5) / 0.5;
+      const r = (108 + (166 - 108) * t) / 255;
+      const g = (98 + (142 - 98) * t) / 255;
+      const b = (96 + (96 - 96) * t) / 255;
       return [r, g, b];
     }
 
@@ -4717,9 +4727,9 @@
         state.cy,
         state.radius * 1.06
       );
-      ocean.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
-      ocean.addColorStop(0.46, 'rgba(245, 240, 232, 0.98)');
-      ocean.addColorStop(1, 'rgba(222, 211, 195, 0.99)');
+      ocean.addColorStop(0, 'rgba(58, 61, 66, 0.95)');
+      ocean.addColorStop(0.46, 'rgba(34, 37, 43, 0.99)');
+      ocean.addColorStop(1, 'rgba(16, 18, 22, 0.99)');
 
       ctx.beginPath();
       ctx.arc(state.cx, state.cy, state.radius, 0, Math.PI * 2);
@@ -4754,10 +4764,10 @@
         const dat = getCountryDisplayData(code, f);
         const [r, g, b] = getCountryColor(code, currentGlobeMetric);
         const isHover = state.hover && state.hover.feature === f;
-        const alpha = isHover ? 0.94 : (COUNTRY_DATA[code] ? 0.82 : 0.52);
+        const alpha = isHover ? 0.95 : (COUNTRY_DATA[code] ? 0.86 : 0.54);
 
         ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha})`;
-        ctx.strokeStyle = isHover ? 'rgba(255,250,243,0.62)' : 'rgba(162,130,96,0.18)';
+        ctx.strokeStyle = isHover ? 'rgba(226,208,172,0.5)' : 'rgba(169,145,101,0.12)';
         ctx.lineWidth = isHover ? 1.4 : 0.5;
         ctx.fill(path);
         if (isHover) ctx.stroke(path);
@@ -4773,14 +4783,14 @@
         state.radius * 1.1
       );
       shade.addColorStop(0, 'rgba(0,0,0,0)');
-      shade.addColorStop(1, 'rgba(86, 64, 40, 0.16)');
+      shade.addColorStop(1, 'rgba(0, 0, 0, 0.22)');
       ctx.fillStyle = shade;
       ctx.fillRect(0, 0, w, h);
       ctx.restore();
 
       ctx.beginPath();
       ctx.arc(state.cx, state.cy, state.radius, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(156, 123, 85, 0.34)';
+      ctx.strokeStyle = 'rgba(169, 145, 101, 0.24)';
       ctx.lineWidth = 1;
       ctx.stroke();
     }
