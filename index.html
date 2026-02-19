@@ -1,0 +1,5314 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Carbon Playground</title>
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2015%2015%22%20fill%3D%22none%22%3E%3Cpath%20d%3D%22M14%205.49999C14%203.55855%2013.1482%201.81543%2011.7996%200.625122L11.1378%201.37486C12.2805%202.38339%2013%203.85736%2013%205.49999C13%208.53756%2010.5375%2011%207.49996%2011C6.09099%2011%204.8068%2010.4708%203.83342%209.59964L3.1665%2010.3448C4.19995%2011.2697%205.53216%2011.8693%206.99996%2011.981V14H3.99996V15H11V14H7.99996V11.981C11.3562%2011.7257%2014%208.92161%2014%205.49999Z%22%20fill%3D%22%231c1c1e%22/%3E%3Cpath%20d%3D%22M7.49996%201.99999C5.56696%201.99999%203.99996%203.56699%203.99996%205.49999C3.99996%207.43299%205.56696%208.99999%207.49996%208.99999C9.43296%208.99999%2011%207.43299%2011%205.49999C11%203.56699%209.43296%201.99999%207.49996%201.99999Z%22%20fill%3D%22%23c94c1e%22/%3E%3C/svg%3E" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700;900&family=Inter:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="./globe.gl.min.js"></script>
+  <script src="./topojson-client.min.js"></script>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box
+    }
+
+    :root {
+      --sand: #f5f0e8;
+      --cream: #faf8f3;
+      --earth: #8b6f47;
+      --forest: #2d5a27;
+      --ocean: #1a4a6b;
+      --sky: #4a90b8;
+      --ember: #c94c1e;
+      --amber: #d4870a;
+      --charcoal: #1c1c1e;
+      --slate: #4a5568;
+      --mist: #e8ecf0;
+      --leaf: #4a7c59;
+      --ink: #0f0f0f;
+    }
+
+    html {
+      scroll-behavior: smooth
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--sand);
+      color: var(--ink);
+      overflow-x: hidden
+    }
+
+    section,
+    nav,
+    footer {
+      position: relative;
+      z-index: 1
+    }
+
+    .site-atmosphere {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 0;
+      overflow: hidden
+    }
+
+    .atm-shape {
+      position: absolute;
+      filter: blur(1px);
+      opacity: 0.22
+    }
+
+    .atm-shape.a {
+      width: 520px;
+      height: 520px;
+      left: -180px;
+      top: 22%;
+      background: radial-gradient(circle, rgba(74, 144, 184, 0.2) 0%, transparent 72%);
+    }
+
+    .atm-shape.b {
+      width: 460px;
+      height: 460px;
+      right: -140px;
+      top: 62%;
+      background: radial-gradient(circle, rgba(201, 76, 30, 0.17) 0%, transparent 74%);
+    }
+
+    /* ─── NOISE TEXTURE OVERLAY ─── */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.03'/%3E%3C/svg%3E");
+      pointer-events: none;
+      z-index: 9999;
+      opacity: 0.4
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: fixed;
+      top: 1rem;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 100;
+      width: min(1240px, calc(100% - 2.5rem));
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 0.9rem 1.2rem;
+      background: rgba(245, 240, 232, 0.85);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(139, 111, 71, 0.22);
+      border-radius: 14px;
+      box-shadow: 0 12px 28px rgba(28, 28, 30, 0.08);
+    }
+
+    .nav-logo {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--charcoal);
+      letter-spacing: -0.5px;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .nav-logo-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ember);
+      display: inline-block;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 0.3rem;
+      list-style: none
+    }
+
+    .nav-links a {
+      color: var(--slate);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 500;
+      letter-spacing: 0.3px;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      transition: all 0.2s;
+    }
+
+    .nav-links a:hover,
+    .nav-links a.active {
+      background: var(--charcoal);
+      color: var(--sand);
+    }
+
+    .nav-cta {
+      background: var(--ember);
+      color: white !important;
+      border-radius: 6px;
+      padding: 0.5rem 1.2rem !important;
+      font-weight: 600 !important;
+    }
+
+    .nav-cta:hover {
+      background: var(--charcoal) !important;
+      color: white !important
+    }
+
+    /* ─── HERO ─── */
+    #home {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 8rem 4rem 7rem;
+      gap: 2rem;
+      position: relative;
+      overflow: hidden;
+      text-align: center;
+    }
+
+    .hero-bg-lines {
+      position: absolute;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+      background:
+        repeating-linear-gradient(90deg, transparent, transparent 79px, rgba(139, 111, 71, 0.06) 80px),
+        repeating-linear-gradient(0deg, transparent, transparent 79px, rgba(139, 111, 71, 0.06) 80px);
+    }
+
+    .hero-bg-circle {
+      position: absolute;
+      right: -10%;
+      top: 10%;
+      width: 600px;
+      height: 600px;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(201, 76, 30, 0.07) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    .hero-left {
+      position: relative;
+      z-index: 1;
+      max-width: 920px
+    }
+
+    .hero-eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.78rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--ember);
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-eyebrow-line {
+      width: 32px;
+      height: 2px;
+      background: var(--ember)
+    }
+
+    .hero-h1 {
+      font-family: 'Playfair Display', serif;
+      font-size: 6.6rem;
+      line-height: 0.95;
+      font-weight: 900;
+      color: var(--charcoal);
+      letter-spacing: -3px;
+      margin-bottom: 1.5rem;
+    }
+
+    .hero-h1 em {
+      color: var(--ember);
+      font-style: italic
+    }
+
+    .hero-sub {
+      font-size: 1.05rem;
+      line-height: 1.7;
+      color: var(--slate);
+      max-width: 600px;
+      margin: 0 auto 2.5rem;
+    }
+
+    .hero-btns {
+      display: flex;
+      gap: 1rem;
+      flex-wrap: wrap;
+      justify-content: center
+    }
+
+    .btn-primary {
+      background: var(--charcoal);
+      color: var(--sand);
+      padding: 0.9rem 2rem;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border: none;
+      cursor: pointer;
+      transition: all 0.2s;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-primary:hover {
+      background: var(--ember);
+      transform: translateY(-1px)
+    }
+
+    .btn-outline {
+      background: transparent;
+      color: var(--charcoal);
+      padding: 0.9rem 2rem;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      border: 1.5px solid var(--charcoal);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-outline:hover {
+      background: var(--charcoal);
+      color: var(--sand)
+    }
+
+    .hero-right {
+      position: relative;
+      z-index: 1;
+      display: flex;
+      justify-content: flex-end;
+    }
+
+    .home-stage {
+      width: min(540px, 100%);
+      background: linear-gradient(160deg, rgba(250, 248, 243, 0.96) 0%, rgba(245, 240, 232, 0.92) 100%);
+      border: 1px solid rgba(139, 111, 71, 0.24);
+      border-radius: 14px;
+      padding: 1.7rem;
+      box-shadow: 0 14px 40px rgba(28, 28, 30, 0.07);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .home-stage::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--charcoal), var(--ember), var(--forest));
+    }
+
+    .home-stage-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0.8rem;
+    }
+
+    .home-stage-card {
+      background: rgba(255, 255, 255, 0.58);
+      border: 1px solid rgba(139, 111, 71, 0.18);
+      border-radius: 10px;
+      padding: 0.9rem;
+      transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+    }
+
+    .home-stage-card:hover {
+      transform: translateY(-5px);
+      background: rgba(255, 255, 255, 0.8);
+      border-color: rgba(201, 76, 30, 0.35);
+    }
+
+    .stage-icon {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: rgba(201, 76, 30, 0.1);
+      color: var(--ember);
+      margin-bottom: 0.7rem;
+    }
+
+    .stage-icon svg {
+      width: 16px;
+      height: 16px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      fill: none
+    }
+
+    .home-stage-card h4 {
+      font-size: 0.82rem;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+      color: var(--charcoal);
+      margin-bottom: 0.28rem;
+    }
+
+    .home-stage-card p {
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: var(--slate);
+    }
+
+    .home-stage-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 1rem;
+      padding-top: 0.85rem;
+      border-top: 1px solid rgba(139, 111, 71, 0.18);
+    }
+
+    .home-stage-footer span {
+      font-size: 0.78rem;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--slate);
+      font-weight: 600;
+    }
+
+    .home-stage-footer button {
+      padding: 0.5rem 1rem;
+      font-size: 0.76rem
+    }
+
+    .scroll-cue {
+      position: absolute;
+      right: 4rem;
+      bottom: 6.4rem;
+      z-index: 1;
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.6px;
+      text-transform: uppercase;
+      color: rgba(28, 28, 30, 0.55);
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+    }
+
+    .scroll-cue::before {
+      content: '';
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: 1px solid rgba(28, 28, 30, 0.28);
+      animation: scrollPulse 2s ease infinite;
+    }
+
+    @keyframes scrollPulse {
+
+      0%,
+      100% {
+        transform: scale(1);
+        opacity: 0.55
+      }
+
+      50% {
+        transform: scale(1.2);
+        opacity: 1
+      }
+    }
+
+    .sdg-strip {
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: var(--charcoal);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 3rem;
+      padding: 1rem 4rem;
+      font-size: 0.78rem;
+      color: rgba(245, 240, 232, 0.6);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      font-weight: 500;
+    }
+
+    .sdg-strip span {
+      color: var(--sand);
+      font-weight: 700
+    }
+
+    /* Scroll-reveal + parallax */
+    .reveal {
+      opacity: 0;
+      transform: translateY(22px);
+      transition: opacity 0.7s ease, transform 0.7s cubic-bezier(.22, .86, .26, .98);
+    }
+
+    .reveal.in {
+      opacity: 1;
+      transform: translateY(0)
+    }
+
+    [data-parallax] {
+      will-change: transform;
+      transition: transform 0.1s linear
+    }
+
+    .theme-toggle {
+      width: 38px;
+      height: 38px;
+      padding: 0;
+      background: transparent;
+      color: var(--charcoal);
+      border: 1.4px solid rgba(28, 28, 30, 0.55);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.25s;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .theme-toggle svg {
+      width: 18px;
+      height: 18px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      fill: none;
+      overflow: visible
+    }
+
+    .theme-toggle .icon-sun {
+      transform-origin: center;
+      transition: transform 0.35s ease, opacity 0.3s ease
+    }
+
+    .theme-toggle .icon-moon {
+      transform-origin: center;
+      transition: transform 0.35s ease, opacity 0.3s ease
+    }
+
+    .theme-toggle.dark .icon-sun {
+      opacity: 0;
+      transform: rotate(-35deg) scale(0.45)
+    }
+
+    .theme-toggle.dark .icon-moon {
+      opacity: 1;
+      transform: rotate(0deg) scale(1)
+    }
+
+    .theme-toggle.light .icon-sun {
+      opacity: 1;
+      transform: rotate(0deg) scale(1)
+    }
+
+    .theme-toggle.light .icon-moon {
+      opacity: 0;
+      transform: rotate(35deg) scale(0.45)
+    }
+
+    .theme-toggle .icon-moon {
+      position: absolute
+    }
+
+    .theme-toggle {
+      position: relative
+    }
+
+    .weather-graphic {
+      width: min(340px, 85vw);
+      margin: 0 auto;
+    }
+
+    .weather-bars {
+      height: 78px;
+      display: flex;
+      align-items: flex-end;
+      gap: 0.55rem;
+      justify-content: center;
+    }
+
+    .weather-bar {
+      width: 34px;
+      border-radius: 8px 8px 4px 4px;
+      background: rgba(255, 255, 255, 0.2);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      transition: height 0.55s cubic-bezier(.2, .9, .2, 1), background 0.35s ease;
+    }
+
+    .weather-labels {
+      margin-top: 0.45rem;
+      display: flex;
+      justify-content: center;
+      gap: 0.65rem;
+      color: rgba(255, 255, 255, 0.7);
+      font-size: 0.72rem;
+      letter-spacing: 0.6px;
+    }
+
+    .weather-labels span {
+      width: 34px;
+      text-align: center
+    }
+
+    .weather-note {
+      margin-top: 0.6rem;
+      font-size: 0.76rem;
+      color: rgba(255, 255, 255, 0.6);
+      letter-spacing: 0.3px;
+    }
+
+    .theme-toggle:hover {
+      background: var(--charcoal);
+      color: var(--sand)
+    }
+
+    /* ─── SECTION WRAPPER ─── */
+    .section-wrap {
+      max-width: 1400px;
+      margin: 0 auto;
+      padding: 6rem 4rem
+    }
+
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 2.5px;
+      text-transform: uppercase;
+      color: var(--ember);
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-bottom: 1.2rem;
+    }
+
+    .section-label::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(201, 76, 30, 0.3)
+    }
+
+    .section-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 3.5rem;
+      font-weight: 900;
+      letter-spacing: -1.5px;
+      color: var(--charcoal);
+      line-height: 1.1;
+      margin-bottom: 1rem;
+    }
+
+    .section-sub {
+      color: var(--slate);
+      font-size: 1.05rem;
+      max-width: 600px;
+      line-height: 1.7
+    }
+
+    /* ─── ABOUT SECTION ─── */
+    #about {
+      background: var(--charcoal);
+      color: var(--sand)
+    }
+
+    #about .section-wrap {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5rem;
+      align-items: start;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding: 6rem 4rem;
+    }
+
+    .about-left .section-label {
+      color: rgba(245, 240, 232, 0.5)
+    }
+
+    .about-left .section-label::after {
+      background: rgba(245, 240, 232, 0.15)
+    }
+
+    .about-left .section-title {
+      color: var(--sand)
+    }
+
+    .about-left .section-sub {
+      color: rgba(245, 240, 232, 0.65)
+    }
+
+    .about-right {
+      display: flex;
+      flex-direction: column;
+      gap: 1.5rem;
+      padding-top: 1rem
+    }
+
+    .about-card {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 1.5rem;
+      transition: background 0.2s;
+    }
+
+    .about-card:hover {
+      background: rgba(255, 255, 255, 0.08)
+    }
+
+    .about-card h4 {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: var(--ember);
+      margin-bottom: 0.6rem;
+    }
+
+    .about-card p {
+      font-size: 0.9rem;
+      color: rgba(245, 240, 232, 0.7);
+      line-height: 1.6
+    }
+
+    .learn-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0.8rem;
+      margin-top: 1.5rem
+    }
+
+    .learn-item {
+      background: rgba(255, 255, 255, 0.04);
+      border-left: 3px solid var(--ember);
+      padding: 0.8rem 1rem;
+      border-radius: 0 6px 6px 0;
+      font-size: 0.84rem;
+      color: rgba(245, 240, 232, 0.75);
+      line-height: 1.4;
+    }
+
+    /* ─── TRENDS SECTION ─── */
+    #trends {
+      background: var(--cream)
+    }
+
+    .news-masthead {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-end;
+      padding-bottom: 2rem;
+      border-bottom: 2px solid var(--charcoal);
+      margin-bottom: 2.5rem;
+    }
+
+    .news-date {
+      font-size: 0.8rem;
+      color: var(--slate);
+      font-weight: 500
+    }
+
+    .news-layout {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 2rem
+    }
+
+    .news-feature {
+      border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+      padding-bottom: 2rem;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+
+    .news-feature:hover {
+      opacity: 0.8
+    }
+
+    .news-tag {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      padding: 0.3rem 0.7rem;
+      border-radius: 3px;
+      margin-bottom: 1rem;
+    }
+
+    .tag-critical {
+      background: var(--ember);
+      color: white
+    }
+
+    .tag-warning {
+      background: var(--amber);
+      color: white
+    }
+
+    .tag-info {
+      background: var(--ocean);
+      color: white
+    }
+
+    .tag-good {
+      background: var(--forest);
+      color: white
+    }
+
+    .news-feature h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 2rem;
+      font-weight: 700;
+      line-height: 1.2;
+      color: var(--charcoal);
+      margin-bottom: 0.8rem;
+      letter-spacing: -0.5px;
+    }
+
+    .news-feature p {
+      color: var(--slate);
+      line-height: 1.7;
+      font-size: 0.95rem
+    }
+
+    .news-feature .meta {
+      margin-top: 1rem;
+      display: flex;
+      gap: 1rem;
+      font-size: 0.78rem;
+      color: var(--slate);
+      font-weight: 500;
+    }
+
+    .news-sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 0
+    }
+
+    .news-item {
+      padding: 1.2rem 0;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.1);
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .news-item:hover {
+      padding-left: 6px
+    }
+
+    .news-item:last-child {
+      border-bottom: none
+    }
+
+    .news-item h4 {
+      font-size: 0.95rem;
+      font-weight: 600;
+      color: var(--charcoal);
+      line-height: 1.3;
+      margin: 0.4rem 0 0.4rem;
+    }
+
+    .news-item p {
+      font-size: 0.82rem;
+      color: var(--slate);
+      line-height: 1.5
+    }
+
+    .data-strip {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1px;
+      background: rgba(0, 0, 0, 0.1);
+      margin-top: 2.5rem;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    .data-cell {
+      background: var(--cream);
+      padding: 1.2rem 1.5rem;
+    }
+
+    .data-cell .val {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.8rem;
+      font-weight: 700;
+      color: var(--charcoal);
+    }
+
+    .data-cell .lbl {
+      font-size: 0.75rem;
+      color: var(--slate);
+      margin-top: 0.2rem
+    }
+
+    .data-cell .chg {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--ember);
+      margin-top: 0.3rem
+    }
+
+    /* ─── SIMULATOR ─── */
+    #simulator {
+      background: var(--sand)
+    }
+
+    .sim-grid {
+      display: grid;
+      grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
+      gap: 2.2rem;
+      margin-top: 2.2rem;
+      align-items: start;
+    }
+
+    .sim-controls {
+      background: var(--cream);
+      border: 1px solid rgba(139, 111, 71, 0.2);
+      border-radius: 12px;
+      padding: 2rem;
+      position: sticky;
+      top: 6rem;
+    }
+
+    .sim-controls h3 {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.3rem;
+      font-weight: 700;
+      color: var(--charcoal);
+      margin-bottom: 1.5rem;
+      padding-bottom: 1rem;
+      border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+    }
+
+    .ctrl-group {
+      margin-bottom: 1.6rem
+    }
+
+    .ctrl-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.6rem;
+    }
+
+    .ctrl-label {
+      font-size: 0.85rem;
+      font-weight: 600;
+      color: var(--charcoal)
+    }
+
+    .ctrl-val {
+      font-family: 'Playfair Display', serif;
+      font-size: 1rem;
+      font-weight: 700;
+      color: var(--ember);
+      background: rgba(201, 76, 30, 0.08);
+      padding: 0.2rem 0.7rem;
+      border-radius: 4px;
+    }
+
+    .ctrl-sub {
+      font-size: 0.73rem;
+      color: var(--slate);
+      margin-top: 0.4rem
+    }
+
+    input[type=range] {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      height: 6px;
+      border-radius: 3px;
+      background: rgba(0, 0, 0, 0.12);
+      outline: none;
+      cursor: pointer;
+      margin: 0.2rem 0 0;
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.12);
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--charcoal);
+      cursor: pointer;
+      transition: transform 0.15s;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      margin-top: -6px;
+    }
+
+    input[type=range]::-webkit-slider-thumb:hover {
+      transform: scale(1.2)
+    }
+
+    input[type=range]::-moz-range-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.12);
+    }
+
+    input[type=range]::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      border: none;
+      background: var(--charcoal);
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+    }
+
+    .sim-divider {
+      height: 1px;
+      background: rgba(0, 0, 0, 0.08);
+      margin: 1.5rem 0;
+    }
+
+    .btn-sim {
+      width: 100%;
+      padding: 0.85rem;
+      background: var(--charcoal);
+      color: var(--sand);
+      border: none;
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 0.6rem;
+      letter-spacing: 0.3px;
+    }
+
+    .btn-sim:hover {
+      background: var(--ember)
+    }
+
+    .btn-sim-outline {
+      width: 100%;
+      padding: 0.85rem;
+      background: transparent;
+      color: var(--charcoal);
+      border: 1.5px solid var(--charcoal);
+      border-radius: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-sim-outline:hover {
+      background: var(--charcoal);
+      color: var(--sand)
+    }
+
+    .sim-results {
+      display: flex;
+      flex-direction: column;
+      gap: 2rem
+    }
+
+    .results-header {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--charcoal);
+      padding-bottom: 1rem;
+      border-bottom: 2px solid var(--charcoal);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .live-badge {
+      font-size: 0.7rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--forest);
+      background: rgba(45, 90, 39, 0.1);
+      padding: 0.3rem 0.7rem;
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+    }
+
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--forest);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+
+      0%,
+      100% {
+        opacity: 1
+      }
+
+      50% {
+        opacity: 0.4
+      }
+    }
+
+    .metric-row {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.2rem;
+    }
+
+    .metric-card {
+      background: var(--cream);
+      border: 1px solid rgba(139, 111, 71, 0.2);
+      border-radius: 10px;
+      padding: 1.5rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .metric-card::after {
+      content: '';
+      position: absolute;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      background: var(--ember);
+      transition: height 0.3s;
+    }
+
+    .metric-card.good::after {
+      background: var(--forest)
+    }
+
+    .metric-card.warn::after {
+      background: var(--amber)
+    }
+
+    .metric-card.bad::after {
+      background: var(--ember)
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--slate);
+      margin-bottom: 0.5rem;
+    }
+
+    .metric-val {
+      font-family: 'Playfair Display', serif;
+      font-size: 2.2rem;
+      font-weight: 900;
+      color: var(--charcoal);
+      line-height: 1;
+      margin-bottom: 0.4rem;
+    }
+
+    .metric-change {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--ember)
+    }
+
+    .metric-change.pos {
+      color: var(--ember)
+    }
+
+    .metric-change.neg {
+      color: var(--forest)
+    }
+
+    .chart-card {
+      background: var(--cream);
+      border: 1px solid rgba(139, 111, 71, 0.2);
+      border-radius: 10px;
+      padding: 1.8rem;
+    }
+
+    /* Make chart canvases always scale nicely */
+    canvas {
+      width: 100% !important;
+      height: auto !important
+    }
+
+    /* Impact visualizations (minimal & subtle) */
+    .impact-visual {
+      margin-top: 1.4rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 1rem
+    }
+
+    .thermometer {
+      width: 64px;
+      height: 220px;
+      border-radius: 36px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 2px solid rgba(255, 255, 255, 0.08);
+      position: relative;
+      overflow: hidden
+    }
+
+    .therm-fill {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      background: linear-gradient(180deg, #ffd7c1, #c94c1e);
+      transition: height 0.7s cubic-bezier(.2, .9, .2, 1)
+    }
+
+    .sea-viz {
+      width: 100%;
+      height: 120px;
+      position: relative;
+      overflow: hidden
+    }
+
+    .wave {
+      position: absolute;
+      left: -15%;
+      right: -15%;
+      bottom: 0;
+      height: 140px;
+      background: rgba(255, 255, 255, 0.08);
+      border-radius: 50% 50% 0 0;
+      transform: translateY(30%);
+      transition: transform 0.7s cubic-bezier(.2, .9, .2, 1)
+    }
+
+    .ph-viz {
+      width: 120px;
+      height: 120px;
+      display: flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .ph-bubble {
+      width: 64px;
+      height: 64px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.12);
+      transition: transform 0.6s;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12)
+    }
+
+    .eco-viz {
+      width: 220px;
+      height: 80px;
+      display: flex;
+      align-items: center;
+      justify-content: center
+    }
+
+    .trees {
+      display: flex;
+      gap: 10px;
+      transition: opacity 0.6s
+    }
+
+    .tree {
+      width: 28px;
+      height: 40px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.12);
+      position: relative
+    }
+
+    .tree::after {
+      content: '';
+      position: absolute;
+      left: 50%;
+      top: -10px;
+      transform: translateX(-50%);
+      width: 34px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.06)
+    }
+
+    /* subtle hover lift for metric cards */
+    .metric-card {
+      transition: transform 0.18s ease, box-shadow 0.18s ease
+    }
+
+    .metric-card:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.06)
+    }
+
+    .chart-card h4 {
+      font-size: 0.85rem;
+      font-weight: 700;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--slate);
+      margin-bottom: 1.2rem;
+    }
+
+    .insights-card {
+      background: var(--charcoal);
+      border-radius: 10px;
+      padding: 2rem;
+    }
+
+    .insights-card .ins-head {
+      font-size: 0.72rem;
+      font-weight: 700;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      color: rgba(245, 240, 232, 0.5);
+      margin-bottom: 1.2rem;
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+    }
+
+    .insights-card .ins-head::after {
+      content: '';
+      flex: 1;
+      height: 1px;
+      background: rgba(255, 255, 255, 0.1);
+    }
+
+    .insight-row {
+      display: flex;
+      gap: 1rem;
+      padding: 0.9rem 0;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+    }
+
+    .insight-row:last-child {
+      border-bottom: none
+    }
+
+    .ins-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.06);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      color: rgba(245, 240, 232, 0.92);
+    }
+
+    .ins-icon svg {
+      width: 15px;
+      height: 15px;
+      stroke: currentColor;
+      stroke-width: 1.9;
+      fill: none
+    }
+
+    .scene-scale {
+      margin: 1rem auto 0;
+      width: fit-content;
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      font-size: 0.8rem;
+      letter-spacing: 0.4px;
+      padding: 0.45rem 0.7rem;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.11);
+      color: rgba(255, 255, 255, 0.78);
+    }
+
+    .scene-scale svg {
+      width: 14px;
+      height: 14px;
+      stroke: currentColor;
+      stroke-width: 1.8;
+      fill: none
+    }
+
+    .impact-meter-wrap {
+      margin-top: 0.8rem
+    }
+
+    .impact-meter-title {
+      font-size: 0.73rem;
+      letter-spacing: 1.2px;
+      text-transform: uppercase;
+      color: rgba(255, 255, 255, 0.62);
+      margin-bottom: 0.4rem
+    }
+
+    .impact-meter {
+      width: min(420px, 85vw);
+      height: 8px;
+      border-radius: 999px;
+      margin: 0 auto;
+      background: rgba(255, 255, 255, 0.2);
+      overflow: hidden;
+    }
+
+    .impact-meter-fill {
+      width: 0;
+      height: 100%;
+      background: rgba(255, 255, 255, 0.93);
+      transition: width 0.65s cubic-bezier(.2, .9, .2, 1)
+    }
+
+    .impact-meter-labels {
+      width: min(420px, 85vw);
+      margin: 0.35rem auto 0;
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.72rem;
+      color: rgba(255, 255, 255, 0.58);
+      letter-spacing: 0.4px
+    }
+
+    .ins-text {
+      font-size: 0.87rem;
+      color: rgba(245, 240, 232, 0.8);
+      line-height: 1.5
+    }
+
+    .ins-text strong {
+      color: var(--sand)
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      background: var(--ink);
+      padding: 3rem 4rem;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    footer .fl {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.1rem;
+      color: rgba(245, 240, 232, 0.4);
+    }
+
+    footer .fr {
+      font-size: 0.8rem;
+      color: rgba(245, 240, 232, 0.3)
+    }
+
+    /* ─── IMPACTS PAGE ─── */
+    #impacts-page {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 500;
+      overflow-y: scroll;
+      scroll-snap-type: y mandatory;
+    }
+
+    #impacts-page.open {
+      display: block
+    }
+
+    .impact-scene {
+      width: 100%;
+      height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      scroll-snap-align: start;
+      position: relative;
+      overflow: hidden;
+      flex-direction: column;
+    }
+
+    .impact-scene .scene-content {
+      text-align: center;
+      padding: 3rem;
+      max-width: 900px;
+      animation: fadeScene 0.8s ease;
+    }
+
+    @keyframes fadeScene {
+      from {
+        opacity: 0;
+        transform: translateY(30px)
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0)
+      }
+    }
+
+    .scene-overline {
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 3px;
+      text-transform: uppercase;
+      margin-bottom: 1.5rem;
+      opacity: 0.6;
+    }
+
+    .scene-number {
+      font-family: 'Playfair Display', serif;
+      font-size: 10rem;
+      font-weight: 900;
+      line-height: 1;
+      letter-spacing: -5px;
+      margin-bottom: 0.5rem;
+    }
+
+    .scene-unit {
+      font-size: 1.2rem;
+      font-weight: 500;
+      margin-bottom: 1rem;
+      opacity: 0.75;
+      letter-spacing: 0.5px;
+    }
+
+    .scene-desc {
+      font-size: 1.1rem;
+      line-height: 1.7;
+      max-width: 600px;
+      margin: 0 auto;
+      opacity: 0.75;
+    }
+
+    .scene-fact {
+      margin-top: 2rem;
+      font-size: 0.85rem;
+      font-weight: 600;
+      letter-spacing: 0.5px;
+      opacity: 0.5;
+    }
+
+    .scene-close {
+      position: fixed;
+      top: 2rem;
+      right: 2rem;
+      z-index: 600;
+      background: rgba(0, 0, 0, 0.2);
+      color: white;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      font-size: 1.2rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.2s;
+      backdrop-filter: blur(10px);
+    }
+
+    .scene-close:hover {
+      background: rgba(0, 0, 0, 0.5)
+    }
+
+    .scene-scroll-hint {
+      position: fixed;
+      bottom: 2rem;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 0.75rem;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      opacity: 0.4;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.4rem;
+      animation: bounce 2s infinite;
+      color: white;
+    }
+
+    @keyframes bounce {
+
+      0%,
+      100% {
+        transform: translateX(-50%) translateY(0)
+      }
+
+      50% {
+        transform: translateX(-50%) translateY(6px)
+      }
+    }
+
+    .scene-progress {
+      position: fixed;
+      right: 2rem;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 600;
+    }
+
+    .progress-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.3);
+      transition: all 0.3s;
+      cursor: pointer;
+    }
+
+    .progress-dot.active {
+      background: white;
+      transform: scale(1.4)
+    }
+
+    /* Scene backgrounds */
+    .scene-0 {
+      background: linear-gradient(160deg, #1c2b1a 0%, #2d5a27 100%)
+    }
+
+    .scene-1 {
+      background: linear-gradient(160deg, #7a1a0a 0%, #c94c1e 100%)
+    }
+
+    .scene-2 {
+      background: linear-gradient(160deg, #0a1a2e 0%, #1a4a6b 100%)
+    }
+
+    .scene-3 {
+      background: linear-gradient(160deg, #2a1a0a 0%, #8b4513 100%)
+    }
+
+    .scene-4 {
+      background: linear-gradient(160deg, #1a0a1a 0%, #4a1a6b 100%)
+    }
+
+    .scene-5 {
+      background: linear-gradient(160deg, #0a1a1a 0%, #1a6b6b 100%)
+    }
+
+    .scene-6 {
+      background: linear-gradient(160deg, #1c1c1e 0%, #2c3e50 100%)
+    }
+
+    /* Background geometric shapes */
+    .scene-bg-shape {
+      position: absolute;
+      opacity: 0.07;
+      pointer-events: none;
+    }
+
+    body.dark {
+      background: #12100f;
+      color: #efe3d6
+    }
+
+    body.dark nav {
+      background: rgba(18, 16, 15, 0.85);
+      border-color: rgba(201, 76, 30, 0.38);
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+    }
+
+    body.dark .nav-logo,
+    body.dark .hero-h1,
+    body.dark .section-title,
+    body.dark .results-header {
+      color: #efe3d6
+    }
+
+    body.dark .nav-links a {
+      color: #ccb9a7
+    }
+
+    body.dark .nav-links a:hover,
+    body.dark .nav-links a.active {
+      background: #efe3d6;
+      color: #151311
+    }
+
+    body.dark .hero-sub,
+    body.dark .section-sub,
+    body.dark .news-date,
+    body.dark .news-item p,
+    body.dark .news-feature p,
+    body.dark .news-item .meta,
+    body.dark .news-feature .meta {
+      color: #d8c5b2
+    }
+
+    body.dark #trends,
+    body.dark #simulator {
+      background: #171412
+    }
+
+    body.dark .news-masthead {
+      border-bottom-color: rgba(239, 227, 214, 0.28)
+    }
+
+    body.dark .news-feature h3,
+    body.dark .news-item h4,
+    body.dark .metric-val,
+    body.dark .metric-label,
+    body.dark .chart-card h4 {
+      color: #efe3d6
+    }
+
+    body.dark .news-item,
+    body.dark .news-feature {
+      border-bottom-color: rgba(239, 227, 214, 0.15)
+    }
+
+    body.dark .data-cell,
+    body.dark .sim-controls,
+    body.dark .metric-card,
+    body.dark .chart-card {
+      background: #221e1b;
+      border-color: rgba(212, 135, 10, 0.24)
+    }
+
+    body.dark .ctrl-label,
+    body.dark .ctrl-sub,
+    body.dark .metric-change,
+    body.dark .data-cell .lbl,
+    body.dark .data-cell .chg,
+    body.dark .scene-scale,
+    body.dark .section-label,
+    body.dark .metric-change.neg {
+      color: #d8c5b2
+    }
+
+    body.dark .section-label::after {
+      background: rgba(212, 135, 10, 0.35)
+    }
+
+    body.dark .btn-outline,
+    body.dark .theme-toggle {
+      color: #efe3d6;
+      border-color: #efe3d6
+    }
+
+    body.dark .btn-outline:hover,
+    body.dark .theme-toggle:hover {
+      background: #efe3d6;
+      color: #191612
+    }
+
+    body.dark .btn-sim-outline {
+      color: #efe3d6;
+      border-color: #efe3d6;
+      background: transparent
+    }
+
+    body.dark .btn-sim-outline:hover {
+      background: #efe3d6;
+      color: #191612
+    }
+
+    body.dark .home-stage,
+    body.dark .home-stage-card {
+      background: #221e1b;
+      border-color: rgba(212, 135, 10, 0.25)
+    }
+
+    body.dark .scroll-cue {
+      color: rgba(239, 227, 214, 0.62)
+    }
+
+    body.dark .hero-bg-lines {
+      background:
+        repeating-linear-gradient(90deg, transparent, transparent 79px, rgba(212, 135, 10, 0.09) 80px),
+        repeating-linear-gradient(0deg, transparent, transparent 79px, rgba(212, 135, 10, 0.09) 80px);
+    }
+
+    body.dark .hero-bg-circle {
+      background: radial-gradient(circle, rgba(201, 76, 30, 0.14) 0%, transparent 72%)
+    }
+
+    body.dark .sim-controls h3,
+    body.dark .results-header,
+    body.dark .val,
+    body.dark .fl {
+      color: #efe3d6
+    }
+
+    body.dark .insights-card {
+      background: #12100f
+    }
+
+    body.dark .ins-head,
+    body.dark .ins-text {
+      color: #d8c5b2
+    }
+
+    body.dark .ins-text strong {
+      color: #f7eadf
+    }
+
+    body.dark .live-badge {
+      background: rgba(74, 124, 89, 0.22);
+      color: #bce6c8
+    }
+
+    body.dark input[type=range] {
+      background: rgba(255, 255, 255, 0.36)
+    }
+
+    body.dark input[type=range]::-webkit-slider-thumb {
+      background: #d4870a;
+      border: 2px solid #f7eadf;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    body.dark input[type=range]::-moz-range-thumb {
+      background: #d4870a;
+      border: 2px solid #f7eadf;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.45);
+    }
+
+    body.dark input[type=range]::-moz-range-track {
+      background: rgba(255, 255, 255, 0.36)
+    }
+
+    body.dark .nav-links .nav-cta.active,
+    body.dark .nav-links .nav-cta:hover {
+      background: var(--ember) !important;
+      color: #fff !important;
+    }
+
+    body.dark .scene-fact {
+      color: rgba(255, 255, 255, 0.72) !important
+    }
+
+    /* ─── SCROLL PROGRESS BAR ─── */
+    .scroll-progress {
+      position: fixed;
+      top: 0;
+      left: 0;
+      height: 3px;
+      background: linear-gradient(90deg, var(--ember), var(--amber), var(--forest));
+      z-index: 9998;
+      transition: width 0.1s linear;
+      border-radius: 0 2px 2px 0
+    }
+
+    /* ─── PARTICLES ─── */
+    .particle {
+      position: fixed;
+      width: 4px;
+      height: 4px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 0;
+      opacity: 0;
+      animation: particleFloat 12s infinite ease-in-out
+    }
+
+    @keyframes particleFloat {
+      0% {
+        opacity: 0;
+        transform: translateY(100vh) scale(0.3)
+      }
+
+      15% {
+        opacity: 0.25
+      }
+
+      50% {
+        opacity: 0.12
+      }
+
+      100% {
+        opacity: 0;
+        transform: translateY(-20vh) scale(0.8) translateX(40px)
+      }
+    }
+
+    /* ─── MODE TOGGLE ─── */
+    .mode-toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.8rem;
+      margin-bottom: 1.5rem;
+      padding: 0.7rem;
+      background: rgba(201, 76, 30, 0.06);
+      border-radius: 8px;
+      border: 1px solid rgba(201, 76, 30, 0.15)
+    }
+
+    .mode-toggle-label {
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--slate);
+      letter-spacing: 0.3px;
+      flex-shrink: 0
+    }
+
+    .mode-toggle-label.active {
+      color: var(--ember);
+      font-weight: 700
+    }
+
+    .mode-switch {
+      position: relative;
+      width: 48px;
+      height: 26px;
+      background: rgba(0, 0, 0, 0.15);
+      border-radius: 13px;
+      cursor: pointer;
+      transition: background 0.3s;
+      flex-shrink: 0
+    }
+
+    .mode-switch.on {
+      background: var(--ember)
+    }
+
+    .mode-switch-knob {
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: white;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2);
+      transition: transform 0.3s cubic-bezier(.4, .9, .3, 1)
+    }
+
+    .mode-switch.on .mode-switch-knob {
+      transform: translateX(22px)
+    }
+
+    body.dark .mode-toggle-wrap {
+      background: rgba(212, 135, 10, 0.1);
+      border-color: rgba(212, 135, 10, 0.25)
+    }
+
+    /* ─── VISUALISE / GLOBE SECTION ─── */
+    #visualise {
+      background: var(--charcoal);
+      color: var(--sand);
+      overflow: hidden
+    }
+
+    #visualise .section-label {
+      color: rgba(245, 240, 232, 0.5)
+    }
+
+    #visualise .section-label::after {
+      background: rgba(245, 240, 232, 0.15)
+    }
+
+    #visualise .section-title {
+      color: var(--sand)
+    }
+
+    #visualise .section-sub {
+      color: rgba(245, 240, 232, 0.65)
+    }
+
+    .globe-layout {
+      display: grid;
+      grid-template-columns: 1fr minmax(280px, 360px);
+      gap: 2.5rem;
+      margin-top: 2rem;
+      align-items: start
+    }
+
+    .globe-container {
+      width: 100%;
+      aspect-ratio: 1;
+      border-radius: 16px;
+      overflow: hidden;
+      position: relative;
+      isolation: isolate;
+      background: radial-gradient(circle at 42% 32%, rgba(150, 184, 206, 0.28) 0%, rgba(23, 35, 44, 0.96) 72%);
+      border: 1px solid rgba(245, 240, 232, 0.14)
+    }
+
+    .globe-container::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(circle at 72% 18%, rgba(255, 255, 255, 0.1), transparent 42%),
+        linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(0, 0, 0, 0.08));
+      pointer-events: none;
+      z-index: 1
+    }
+
+    .globe-container canvas {
+      border-radius: 16px;
+      position: relative;
+      z-index: 2
+    }
+
+    #globe-tooltip {
+      z-index: 20 !important;
+      border-color: rgba(212, 135, 10, 0.38) !important;
+      background: rgba(20, 23, 26, 0.92) !important;
+    }
+
+    .atlas-local-wrap {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      place-items: center;
+      z-index: 3;
+      pointer-events: none;
+    }
+
+    .atlas-local-sphere {
+      position: relative;
+      width: min(72%, 520px);
+      aspect-ratio: 1;
+      border-radius: 50%;
+      overflow: hidden;
+      pointer-events: auto;
+      border: 1px solid rgba(245, 240, 232, 0.2);
+      box-shadow: inset -36px -36px 80px rgba(0, 0, 0, 0.32), inset 24px 24px 60px rgba(255, 255, 255, 0.08), 0 20px 60px rgba(0, 0, 0, 0.28);
+      background: radial-gradient(circle at 32% 28%, rgba(220, 230, 238, 0.26) 0%, rgba(36, 55, 70, 0.95) 58%, rgba(20, 29, 37, 0.98) 100%);
+    }
+
+    .atlas-local-canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      border-radius: 50%;
+      cursor: grab;
+    }
+
+    .atlas-local-sphere.dragging .atlas-local-canvas {
+      cursor: grabbing;
+    }
+
+    .atlas-local-sphere.atlas-canvas-active::before,
+    .atlas-local-sphere.atlas-canvas-active::after {
+      display: none;
+    }
+
+    .atlas-local-sphere.atlas-canvas-active {
+      background: radial-gradient(circle at 34% 26%, rgba(255, 255, 255, 0.86) 0%, rgba(245, 240, 232, 0.98) 58%, rgba(228, 220, 208, 0.98) 100%);
+      border-color: rgba(139, 111, 71, 0.22);
+      box-shadow: inset -28px -28px 64px rgba(93, 74, 50, 0.18), inset 16px 16px 40px rgba(255, 255, 255, 0.5), 0 20px 54px rgba(32, 25, 16, 0.22);
+    }
+
+    .atlas-local-sphere::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: url('world.svg') center / 130% 130% no-repeat;
+      opacity: 0.9;
+      filter: grayscale(0.08) contrast(1.04) brightness(0.95);
+      animation: none;
+      transform-origin: 50% 50%;
+    }
+
+    .atlas-local-sphere::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at 28% 24%, rgba(255, 255, 255, 0.25), transparent 36%), radial-gradient(circle at 64% 78%, rgba(0, 0, 0, 0.24), transparent 48%);
+      pointer-events: none;
+    }
+
+    .atlas-local-point {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      background: rgba(212, 135, 10, 0.95);
+      border: 1px solid rgba(245, 240, 232, 0.8);
+      box-shadow: 0 0 0 0 rgba(212, 135, 10, 0.5);
+      animation: atlasPulse 2.4s ease-out infinite;
+      cursor: pointer;
+      z-index: 2;
+    }
+
+    .atlas-local-note {
+      margin-top: 1rem;
+      font-size: 0.74rem;
+      color: rgba(245, 240, 232, 0.62);
+      pointer-events: none;
+      text-align: center;
+    }
+
+    .atlas-local-debug {
+      display: block;
+      margin-top: 0.36rem;
+      font-size: 0.68rem;
+      color: rgba(245, 240, 232, 0.52);
+    }
+
+    .atlas-local-sphere.atlas-canvas-active+.atlas-local-note {
+      display: none;
+    }
+
+    @keyframes atlasSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    @keyframes atlasPulse {
+      0% { box-shadow: 0 0 0 0 rgba(212, 135, 10, 0.5); }
+      70% { box-shadow: 0 0 0 10px rgba(212, 135, 10, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(212, 135, 10, 0); }
+    }
+
+    .globe-controls {
+      display: flex;
+      flex-direction: column;
+      gap: 1.2rem
+    }
+
+    .globe-metric-select {
+      width: 100%;
+      padding: 0.75rem 1rem;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 8px;
+      color: var(--sand);
+      font-size: 0.88rem;
+      font-weight: 500;
+      font-family: 'Inter', sans-serif;
+      cursor: pointer;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 24 24' fill='none' stroke='%23f5f0e8' stroke-width='2' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 0.8rem center;
+      background-size: 16px
+    }
+
+    .globe-metric-select:focus {
+      outline: none;
+      border-color: var(--ember)
+    }
+
+    .globe-metric-select option {
+      background: var(--charcoal);
+      color: var(--sand)
+    }
+
+    .globe-legend {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      font-size: 0.75rem;
+      color: rgba(245, 240, 232, 0.55);
+      margin-top: 0.3rem
+    }
+
+    .legend-bar {
+      flex: 1;
+      height: 8px;
+      border-radius: 4px;
+      background: linear-gradient(90deg, #2d5a27, #d4870a, #c94c1e)
+    }
+
+    .globe-stats {
+      display: flex;
+      flex-direction: column;
+      gap: 0.8rem
+    }
+
+    .globe-stat-card {
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 10px;
+      padding: 1rem 1.2rem;
+      transition: all 0.25s
+    }
+
+    .globe-stat-card:hover {
+      background: rgba(255, 255, 255, 0.07);
+      border-color: rgba(201, 76, 30, 0.3);
+      transform: translateY(-2px)
+    }
+
+    .globe-stat-card h5 {
+      font-size: 0.7rem;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: rgba(245, 240, 232, 0.45);
+      margin-bottom: 0.3rem
+    }
+
+    .globe-stat-card .gval {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      font-weight: 700;
+      color: var(--sand)
+    }
+
+    .globe-stat-card .gsub {
+      font-size: 0.75rem;
+      color: rgba(245, 240, 232, 0.5);
+      margin-top: 0.15rem
+    }
+
+    /* ─── RADIAL GAUGE ─── */
+    .gauge-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 1.5rem 0
+    }
+
+    .gauge-svg {
+      width: 180px;
+      height: 100px;
+      overflow: visible
+    }
+
+    .gauge-bg {
+      fill: none;
+      stroke: rgba(0, 0, 0, 0.08);
+      stroke-width: 12;
+      stroke-linecap: round
+    }
+
+    .gauge-fill {
+      fill: none;
+      stroke-width: 12;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.8s cubic-bezier(.2, .9, .2, 1), stroke 0.5s
+    }
+
+    .gauge-label {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.6rem;
+      font-weight: 900;
+      fill: var(--charcoal)
+    }
+
+    .gauge-sub {
+      font-size: 0.55rem;
+      fill: var(--slate);
+      letter-spacing: 1px;
+      text-transform: uppercase
+    }
+
+    body.dark .gauge-bg {
+      stroke: rgba(255, 255, 255, 0.12)
+    }
+
+    body.dark .gauge-label {
+      fill: #efe3d6
+    }
+
+    body.dark .gauge-sub {
+      fill: #d8c5b2
+    }
+
+    /* ─── AI FORECAST CARD ─── */
+    .ai-forecast-card {
+      background: linear-gradient(135deg, rgba(26, 74, 107, 0.12) 0%, rgba(201, 76, 30, 0.08) 100%);
+      border: 1px solid rgba(139, 111, 71, 0.2);
+      border-radius: 10px;
+      padding: 1.8rem;
+      margin-top: 1.2rem;
+      position: relative;
+      overflow: hidden
+    }
+
+    .ai-forecast-card::before {
+      content: '';
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--ocean), var(--ember))
+    }
+
+    .ai-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.68rem;
+      font-weight: 700;
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      color: var(--ocean);
+      background: rgba(26, 74, 107, 0.12);
+      padding: 0.25rem 0.7rem;
+      border-radius: 4px;
+      margin-bottom: 1rem
+    }
+
+    .ai-pulse {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--ocean);
+      animation: pulse 2s infinite
+    }
+
+    .ai-forecast-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem
+    }
+
+    .ai-forecast-item {
+      text-align: center
+    }
+
+    .ai-forecast-item .ai-year {
+      font-size: 0.7rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--slate);
+      margin-bottom: 0.3rem
+    }
+
+    .ai-forecast-item .ai-val {
+      font-family: 'Playfair Display', serif;
+      font-size: 1.4rem;
+      font-weight: 700;
+      color: var(--charcoal)
+    }
+
+    .ai-forecast-item .ai-conf {
+      font-size: 0.7rem;
+      color: var(--slate);
+      margin-top: 0.15rem
+    }
+
+    body.dark .ai-forecast-card {
+      background: linear-gradient(135deg, rgba(26, 74, 107, 0.18) 0%, rgba(201, 76, 30, 0.12) 100%);
+      border-color: rgba(212, 135, 10, 0.24)
+    }
+
+    body.dark .ai-forecast-item .ai-val {
+      color: #efe3d6
+    }
+
+    body.dark .ai-forecast-item .ai-year,
+    body.dark .ai-forecast-item .ai-conf {
+      color: #d8c5b2
+    }
+
+    /* ─── LIVE NEWS FEED TAB ─── */
+    .news-tabs {
+      display: flex;
+      gap: 0;
+      margin-bottom: 1.5rem;
+      border-bottom: 2px solid rgba(0, 0, 0, 0.08)
+    }
+
+    .news-tab {
+      padding: 0.6rem 1.2rem;
+      font-size: 0.82rem;
+      font-weight: 600;
+      color: var(--slate);
+      cursor: pointer;
+      border-bottom: 2px solid transparent;
+      margin-bottom: -2px;
+      transition: all 0.2s;
+      background: none;
+      border-top: none;
+      border-left: none;
+      border-right: none;
+      font-family: 'Inter', sans-serif
+    }
+
+    .news-tab.active {
+      color: var(--ember);
+      border-bottom-color: var(--ember)
+    }
+
+    .news-tab:hover {
+      color: var(--charcoal)
+    }
+
+    .live-feed-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.2rem
+    }
+
+    .live-article {
+      padding: 1rem;
+      border: 1px solid rgba(0, 0, 0, 0.08);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.25s;
+      text-decoration: none;
+      display: block
+    }
+
+    .live-article:hover {
+      border-color: rgba(201, 76, 30, 0.3);
+      transform: translateY(-3px);
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.06)
+    }
+
+    .live-article h5 {
+      font-size: 0.88rem;
+      font-weight: 600;
+      color: var(--charcoal);
+      line-height: 1.35;
+      margin-bottom: 0.4rem
+    }
+
+    .live-article .la-meta {
+      font-size: 0.72rem;
+      color: var(--slate)
+    }
+
+    .feed-status {
+      font-size: 0.72rem;
+      color: var(--slate);
+      margin-top: 0.8rem;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem
+    }
+
+    .feed-status .dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: var(--forest)
+    }
+
+    .feed-status .dot.offline {
+      background: var(--amber)
+    }
+
+    body.dark .news-tab {
+      color: #d8c5b2
+    }
+
+    body.dark .news-tab.active {
+      color: var(--ember)
+    }
+
+    body.dark .news-tabs {
+      border-bottom-color: rgba(255, 255, 255, 0.1)
+    }
+
+    body.dark .live-article {
+      border-color: rgba(255, 255, 255, 0.08);
+      background: rgba(255, 255, 255, 0.02)
+    }
+
+    body.dark .live-article:hover {
+      border-color: rgba(212, 135, 10, 0.35)
+    }
+
+    body.dark .live-article h5 {
+      color: #efe3d6
+    }
+
+    /* ─── SPARKLINE ─── */
+    .sparkline-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin-top: 1rem
+    }
+
+    .sparkline-card {
+      background: var(--cream);
+      border: 1px solid rgba(139, 111, 71, 0.15);
+      border-radius: 8px;
+      padding: 0.8rem;
+      text-align: center
+    }
+
+    .sparkline-card .sp-label {
+      font-size: 0.68rem;
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      color: var(--slate);
+      margin-bottom: 0.3rem
+    }
+
+    .sparkline-card canvas {
+      width: 100% !important;
+      height: 40px !important
+    }
+
+    body.dark .sparkline-card {
+      background: #221e1b;
+      border-color: rgba(212, 135, 10, 0.2)
+    }
+
+    /* ─── ANIMATED COUNTER ─── */
+    .counter-val {
+      transition: none
+    }
+
+    /* Responsive */
+    @media(max-width:1024px) {
+      #home {
+        padding: 7rem 2rem 5rem
+      }
+
+      .hero-h1 {
+        font-size: 4.7rem
+      }
+
+      .hero-right {
+        justify-content: flex-start
+      }
+
+      .home-stage-grid {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .scroll-cue {
+        right: 2rem;
+        bottom: 6rem
+      }
+
+      #about .section-wrap {
+        grid-template-columns: 1fr
+      }
+
+      .news-layout {
+        grid-template-columns: 1fr
+      }
+
+      .sim-grid {
+        grid-template-columns: 1fr
+      }
+
+      .sim-controls {
+        position: static
+      }
+
+      .sdg-strip {
+        flex-wrap: wrap;
+        gap: 1rem;
+        padding: 1rem 2rem
+      }
+
+      .globe-layout {
+        grid-template-columns: 1fr
+      }
+
+      .globe-container {
+        max-width: 560px;
+        margin: 0 auto
+      }
+
+      footer {
+        flex-direction: column;
+        gap: 1rem;
+        text-align: center
+      }
+    }
+
+    @media(max-width:768px) {
+      nav {
+        top: 0.75rem;
+        width: calc(100% - 1.2rem);
+        padding: 0.7rem 0.8rem
+      }
+
+      .nav-links {
+        display: none
+      }
+
+      .section-wrap {
+        padding: 4rem 1.5rem
+      }
+
+      .hero-h1 {
+        font-size: 3.4rem;
+        letter-spacing: -1px
+      }
+
+      .home-stage {
+        padding: 1.2rem
+      }
+
+      .home-stage-grid {
+        grid-template-columns: 1fr
+      }
+
+      .scroll-cue {
+        display: none
+      }
+
+      .metric-row {
+        grid-template-columns: 1fr
+      }
+
+      .data-strip {
+        grid-template-columns: 1fr 1fr
+      }
+
+      .learn-grid {
+        grid-template-columns: 1fr
+      }
+
+      .scene-number {
+        font-size: 6rem
+      }
+
+      .live-feed-grid {
+        grid-template-columns: 1fr
+      }
+
+      .ai-forecast-grid {
+        grid-template-columns: 1fr
+      }
+
+      .sparkline-row {
+        grid-template-columns: 1fr
+      }
+    }
+
+    /* Extra interactivity & globe fixes */
+    .globe-container {
+      min-height: 400px;
+    }
+
+    @media(min-width:1025px) {
+      .globe-container {
+        min-height: 500px;
+      }
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.12);
+    }
+
+    input[type=range]:focus::-webkit-slider-thumb {
+      box-shadow: 0 0 0 3px rgba(201, 76, 30, 0.25);
+    }
+
+    .ctrl-group {
+      transition: opacity 0.2s;
+    }
+
+    .ctrl-group:hover {
+      opacity: 1 !important;
+    }
+
+    /* Animated number pop when value changes */
+    @keyframes numPop {
+      0% {
+        transform: scale(1);
+      }
+
+      40% {
+        transform: scale(1.18);
+      }
+
+      100% {
+        transform: scale(1);
+      }
+    }
+
+    .metric-val.popping {
+      animation: numPop 0.3s ease;
+    }
+
+    /* Globe tooltip pointer */
+    #globe-container {
+      cursor: grab;
+    }
+
+    #globe-container:active {
+      cursor: grabbing;
+    }
+
+    /* Dark mode globe stat cards */
+    body.dark .globe-stat-card {
+      background: rgba(255, 255, 255, 0.04);
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    body.dark .globe-stat-card h5 {
+      color: rgba(245, 240, 232, 0.45);
+    }
+
+    body.dark .globe-stat-card .gval {
+      color: var(--sand);
+    }
+
+    body.dark .globe-stat-card .gsub {
+      color: rgba(245, 240, 232, 0.5);
+    }
+
+    /* Life mode card green glow */
+    .metric-card.good {
+      transition: transform 0.18s ease, box-shadow 0.18s ease, border-color 0.3s;
+    }
+
+    .metric-card.good:hover {
+      border-color: rgba(45, 90, 39, 0.4);
+      box-shadow: 0 12px 30px rgba(45, 90, 39, 0.1);
+    }
+
+    #pop-narrative strong {
+      color: var(--ember);
+    }
+
+    body.dark #pop-narrative {
+      color: #efe3d6;
+    }
+
+    body.dark #pop-narrative strong {
+      color: var(--amber);
+    }
+
+    .life-climate-row {
+      margin-top: 1rem;
+    }
+
+    .life-breakdown-card {
+      margin-top: 1rem;
+    }
+
+    .life-breakdown {
+      display: grid;
+      gap: 0.7rem;
+      margin-top: 0.2rem;
+    }
+
+    .life-break-row {
+      display: grid;
+      grid-template-columns: 120px 1fr 70px;
+      gap: 0.65rem;
+      align-items: center;
+    }
+
+    .life-break-label {
+      font-size: 0.72rem;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      color: var(--slate);
+      font-weight: 700;
+    }
+
+    .life-break-track {
+      height: 9px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.08);
+      overflow: hidden;
+    }
+
+    .life-break-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      background: linear-gradient(90deg, rgba(74, 124, 89, 0.9), rgba(201, 76, 30, 0.9));
+      transition: width 0.35s ease;
+    }
+
+    .life-break-val {
+      text-align: right;
+      font-size: 0.75rem;
+      color: var(--charcoal);
+      font-weight: 700;
+    }
+
+    body.dark .life-break-label {
+      color: #d8c5b2;
+    }
+
+    body.dark .life-break-track {
+      background: rgba(255, 255, 255, 0.12);
+    }
+
+    body.dark .life-break-val {
+      color: #efe3d6;
+    }
+
+    /* SDG strip animated scroll */
+    @keyframes stripScroll {
+      0% {
+        transform: translateX(0);
+      }
+
+      100% {
+        transform: translateX(-50%);
+      }
+    }
+
+    /* Reveal animation for visualise section */
+    #visualise .globe-layout {
+      animation: fadeIn 0.8s ease;
+    }
+
+    @keyframes fadeIn {
+      from {
+        opacity: 0;
+        transform: translateY(16px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+  </style>
+</head>
+
+<body>
+  <div class="site-atmosphere" aria-hidden="true">
+    <div class="atm-shape a" data-parallax="-0.08"></div>
+    <div class="atm-shape b" data-parallax="-0.16"></div>
+  </div>
+
+  <!-- IMPACTS PAGE (separate fullscreen experience) -->
+  <div id="impacts-page">
+    <button class="scene-close" onclick="closeImpacts()">✕</button>
+    <div class="scene-scroll-hint" id="scroll-hint">
+      <span>↓ scroll</span>
+    </div>
+    <div class="scene-progress" id="scene-progress"></div>
+
+    <!-- Scene 0: Intro -->
+    <div class="impact-scene scene-0">
+      <svg class="scene-bg-shape" style="width:600px;height:600px;bottom:-200px;right:-200px" viewBox="0 0 600 600">
+        <circle cx="300" cy="300" r="280" fill="none" stroke="white" stroke-width="1" />
+        <circle cx="300" cy="300" r="200" fill="none" stroke="white" stroke-width="0.5" />
+        <circle cx="300" cy="300" r="120" fill="none" stroke="white" stroke-width="0.5" />
+      </svg>
+      <div class="scene-content">
+        <div class="scene-overline" style="color:rgba(255,255,255,0.6)">Carbon Playground — Impact Report</div>
+        <div class="scene-number" style="font-size:5rem;letter-spacing:-2px;color:white">Your Scenario</div>
+        <div class="scene-unit" style="color:rgba(255,255,255,0.7)">Based on your simulator inputs</div>
+        <div class="scene-desc" style="color:rgba(255,255,255,0.7)" id="intro-summary">Scroll to explore what these
+          values mean for the planet.</div>
+        <div class="scene-fact" style="color:rgba(255,255,255,0.5)">↓ Each screen reveals one dimension of climate
+          impact</div>
+      </div>
+    </div>
+
+    <!-- Scene 1: Temperature -->
+    <div class="impact-scene scene-1">
+      <svg class="scene-bg-shape" style="width:500px;height:500px;top:-100px;left:-100px" viewBox="0 0 500 500">
+        <polygon points="250,50 450,400 50,400" fill="none" stroke="white" stroke-width="1" />
+        <polygon points="250,100 400,380 100,380" fill="none" stroke="white" stroke-width="0.5" />
+      </svg>
+      <div class="scene-content">
+        <div class="scene-overline" style="color:rgba(255,200,180,0.7)">Global Temperature</div>
+        <div class="scene-number" style="color:white" id="sc-temp">+1.55°C</div>
+        <div class="scene-unit" style="color:rgba(255,200,180,0.8)">above pre-industrial levels</div>
+        <div class="scene-desc" style="color:rgba(255,220,210,0.75)" id="sc-temp-desc">Loading...</div>
+        <div class="scene-scale">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 4v16m-5-5 5 5 5-5" />
+          </svg>
+          <span id="sc-temp-scale">Loading scale cue...</span>
+        </div>
+        <div class="impact-meter-wrap">
+          <div class="impact-meter-title">Severity</div>
+          <div class="impact-meter">
+            <div class="impact-meter-fill" id="viz-temp-meter"></div>
+          </div>
+          <div class="impact-meter-labels"><span>Lower</span><span>Higher</span></div>
+        </div>
+        <div class="impact-visual temp-viz" aria-hidden="true">
+          <div class="thermometer" title="Temperature visual">
+            <div class="therm-fill" id="viz-temp-fill" style="height:38%"></div>
+          </div>
+        </div>
+        <div class="scene-fact" style="color:rgba(255,200,180,0.5)" id="sc-temp-fact"></div>
+      </div>
+    </div>
+
+    <!-- Scene 2: Sea Level -->
+    <div class="impact-scene scene-2">
+      <svg class="scene-bg-shape" style="width:700px;height:300px;bottom:0;left:0" viewBox="0 0 700 300">
+        <path d="M0,150 Q175,80 350,150 T700,150 T1050,150" fill="none" stroke="white" stroke-width="1" />
+        <path d="M0,200 Q175,130 350,200 T700,200 T1050,200" fill="none" stroke="white" stroke-width="0.5" />
+        <path d="M0,250 Q175,180 350,250 T700,250 T1050,250" fill="none" stroke="white" stroke-width="0.5" />
+      </svg>
+      <div class="scene-content">
+        <div class="scene-overline" style="color:rgba(150,200,255,0.7)">Sea Level Rise by 2100</div>
+        <div class="scene-number" style="color:white" id="sc-sea">+0.21m</div>
+        <div class="scene-unit" style="color:rgba(150,200,255,0.8)">projected rise above 2000 baseline</div>
+        <div class="scene-desc" style="color:rgba(180,220,255,0.75)" id="sc-sea-desc">Loading...</div>
+        <div class="scene-scale">
+          <svg viewBox="0 0 24 24">
+            <path d="M4 18h16M7 18V8m10 10V8" />
+          </svg>
+          <span id="sc-sea-scale">Loading scale cue...</span>
+        </div>
+        <div class="impact-meter-wrap">
+          <div class="impact-meter-title">Flood Pressure</div>
+          <div class="impact-meter">
+            <div class="impact-meter-fill" id="viz-sea-meter"></div>
+          </div>
+          <div class="impact-meter-labels"><span>Coastal stress</span><span>Disruptive</span></div>
+        </div>
+        <div class="impact-visual sea-viz" aria-hidden="true">
+          <div class="wave" id="viz-sea-wave"></div>
+        </div>
+        <div class="scene-fact" style="color:rgba(150,200,255,0.5)" id="sc-sea-fact"></div>
+      </div>
+    </div>
+
+    <!-- Scene 3: Extreme Weather -->
+    <div class="impact-scene scene-3">
+      <svg class="scene-bg-shape" style="width:400px;height:400px;top:50px;right:50px" viewBox="0 0 400 400">
+        <path d="M200,20 L380,380 L20,380 Z" fill="none" stroke="white" stroke-width="1" />
+        <path d="M200,80 L340,360 L60,360 Z" fill="none" stroke="white" stroke-width="0.5" />
+        <path d="M200,140 L300,340 L100,340 Z" fill="none" stroke="white" stroke-width="0.5" />
+      </svg>
+      <div class="scene-content">
+        <div class="scene-overline" style="color:rgba(255,220,150,0.7)">Extreme Weather Risk</div>
+        <div class="scene-number" style="color:white;font-size:7rem" id="sc-weather">HIGH</div>
+        <div class="scene-unit" style="color:rgba(255,220,150,0.8)">hazard classification</div>
+        <div class="scene-desc" style="color:rgba(255,235,190,0.75)" id="sc-weather-desc">Loading...</div>
+        <div class="scene-scale">
+          <svg viewBox="0 0 24 24">
+            <path d="M6 14a6 6 0 1 1 12 0H6Zm6-10v2m8 6h-2M6 12H4" />
+          </svg>
+          <span id="sc-weather-scale">Loading scale cue...</span>
+        </div>
+        <div class="impact-meter-wrap">
+          <div class="impact-meter-title">Event Frequency</div>
+          <div class="impact-meter">
+            <div class="impact-meter-fill" id="viz-weather-meter"></div>
+          </div>
+          <div class="impact-meter-labels"><span>Occasional</span><span>Frequent</span></div>
+        </div>
+        <div class="impact-visual weather-viz" aria-hidden="true">
+          <div class="weather-graphic">
+            <div class="weather-bars">
+              <div class="weather-bar" id="viz-weather-heat" style="height:22%"></div>
+              <div class="weather-bar" id="viz-weather-rain" style="height:28%"></div>
+              <div class="weather-bar" id="viz-weather-wind" style="height:18%"></div>
+            </div>
+            <div class="weather-labels"><span>Heat</span><span>Rain</span><span>Wind</span></div>
+            <div class="weather-note">Combined hazard intensity</div>
+          </div>
+        </div>
+        <div class="scene-fact" style="color:rgba(255,220,150,0.5)" id="sc-weather-fact"></div>
+      </div>
+    </div>
+
+    <!-- Scene 4: Ocean Acidification -->
+    <div class="impact-scene scene-4">
+      <svg class="scene-bg-shape" style="width:500px;height:500px;bottom:-100px;right:-50px" viewBox="0 0 500 500">
+        <circle cx="250" cy="250" r="200" fill="none" stroke="white" stroke-width="1" />
+        <circle cx="250" cy="250" r="140" fill="none" stroke="white" stroke-width="0.5" />
+        <circle cx="250" cy="250" r="80" fill="none" stroke="white" stroke-width="0.3" />
+      </svg>
+      <div class="scene-content">
+        <div class="scene-overline" style="color:rgba(200,170,255,0.7)">Ocean Acidification</div>
+        <div class="scene-number" style="color:white" id="sc-ph">pH 8.05</div>
+        <div class="scene-unit" style="color:rgba(200,170,255,0.8)">surface ocean pH</div>
+        <div class="scene-desc" style="color:rgba(215,190,255,0.75)" id="sc-ph-desc">Loading...</div>
+        <div class="scene-scale">
+          <svg viewBox="0 0 24 24">
+            <path d="M7 13a5 5 0 1 0 10 0c0-2-2-3-5-7-3 4-5 5-5 7Z" />
+          </svg>
+          <span id="sc-ph-scale">Loading scale cue...</span>
+        </div>
+        <div class="impact-meter-wrap">
+          <div class="impact-meter-title">Acidification</div>
+          <div class="impact-meter">
+            <div class="impact-meter-fill" id="viz-ph-meter"></div>
+          </div>
+          <div class="impact-meter-labels"><span>Stable</span><span>Critical</span></div>
+        </div>
+        <div class="impact-visual ph-viz" aria-hidden="true">
+          <div class="ph-bubble" id="viz-ph-bubble"></div>
+        </div>
+        <div class="scene-fact" style="color:rgba(200,170,255,0.5)" id="sc-ph-fact"></div>
+      </div>
+    </div>
+
+    <!-- Scene 5: Ecosystems -->
+    <div class="impact-scene scene-5">
+      <svg class="scene-bg-shape" style="width:600px;height:400px;top:0;left:0" viewBox="0 0 600 400">
+        <line x1="0" y1="0" x2="600" y2="400" stroke="white" stroke-width="0.5" />
+        <line x1="0" y1="80" x2="600" y2="480" stroke="white" stroke-width="0.3" />
+        <line x1="0" y1="160" x2="600" y2="560" stroke="white" stroke-width="0.3" />
+        <line x1="0" y1="240" x2="600" y2="640" stroke="white" stroke-width="0.3" />
+      </svg>
+      <div class="scene-content">
+        <div class="scene-overline" style="color:rgba(150,240,200,0.7)">Biodiversity & Ecosystems</div>
+        <div class="scene-number" style="color:white;font-size:6rem" id="sc-eco">AT RISK</div>
+        <div class="scene-unit" style="color:rgba(150,240,200,0.8)">ecosystem stability index</div>
+        <div class="scene-desc" style="color:rgba(180,250,220,0.75)" id="sc-eco-desc">Loading...</div>
+        <div class="scene-scale">
+          <svg viewBox="0 0 24 24">
+            <path d="M12 20V8m0 0c0-3 2-4 5-4-1 3-2 5-5 5Zm0 0c0-3-2-4-5-4 1 3 2 5 5 5Z" />
+          </svg>
+          <span id="sc-eco-scale">Loading scale cue...</span>
+        </div>
+        <div class="impact-meter-wrap">
+          <div class="impact-meter-title">Ecosystem Risk</div>
+          <div class="impact-meter">
+            <div class="impact-meter-fill" id="viz-eco-meter"></div>
+          </div>
+          <div class="impact-meter-labels"><span>Resilient</span><span>Collapse risk</span></div>
+        </div>
+        <div class="impact-visual eco-viz" aria-hidden="true">
+          <div class="trees" id="viz-trees">
+            <div class="tree"></div>
+            <div class="tree"></div>
+            <div class="tree"></div>
+          </div>
+        </div>
+        <div class="scene-fact" style="color:rgba(150,240,200,0.5)" id="sc-eco-fact"></div>
+      </div>
+    </div>
+
+    <!-- Scene 6: Summary -->
+    <div class="impact-scene scene-6">
+      <div class="scene-content">
+        <div class="scene-overline" style="color:rgba(255,255,255,0.4)">Overall Assessment</div>
+        <div class="scene-number" id="sc-verdict" style="font-size:4.5rem;letter-spacing:-2px;color:white">Loading...
+        </div>
+        <div class="scene-unit" style="color:rgba(255,255,255,0.6)" id="sc-verdict-sub">scenario verdict</div>
+        <div class="scene-desc" style="color:rgba(255,255,255,0.6)" id="sc-verdict-desc">Loading...</div>
+        <div style="margin-top:2.5rem">
+          <button onclick="closeImpacts()"
+            style="background:white;color:#1c1c1e;border:none;padding:1rem 2.5rem;border-radius:6px;font-weight:700;font-size:1rem;cursor:pointer;letter-spacing:0.3px">←
+            Back to Simulator</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- NAVBAR -->
+  <nav id="main-nav">
+    <div class="nav-logo">
+      <span class="nav-logo-dot"></span>
+      Carbon Playground
+    </div>
+    <ul class="nav-links">
+      <li><a href="#home" class="nav-link active">Home</a></li>
+      <li><a href="#about" class="nav-link">About</a></li>
+      <li><a href="#trends" class="nav-link">Trends</a></li>
+      <li><a href="#simulator" class="nav-link">Simulator</a></li>
+      <li><a href="#simulator" class="nav-link nav-cta">Try It →</a></li>
+    </ul>
+    <button class="theme-toggle light" id="theme-toggle" type="button" aria-label="Toggle dark mode">
+      <svg class="icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.2"></circle>
+        <path
+          d="M12 2.5v2.4M12 19.1v2.4M21.5 12h-2.4M4.9 12H2.5M18.7 5.3l-1.7 1.7M7 17l-1.7 1.7M18.7 18.7 17 17M7 7 5.3 5.3">
+        </path>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M14.7 3.2a8.8 8.8 0 1 0 6.1 12.6A7.4 7.4 0 0 1 14.7 3.2Z"></path>
+      </svg>
+    </button>
+  </nav>
+
+  <!-- HERO -->
+  <section id="home">
+    <div class="hero-bg-lines" data-parallax="-0.05"></div>
+    <div class="hero-bg-circle" data-parallax="-0.12"></div>
+    <div class="hero-left reveal">
+      <div class="hero-eyebrow">
+        <span class="hero-eyebrow-line"></span>
+        SDG 13 · Climate Action
+      </div>
+      <h1 class="hero-h1">Carbon<br><em>Play</em><br>ground</h1>
+      <p class="hero-sub">A minimal simulator for exploring how policy choices scale into climate impact.</p>
+      <div class="hero-btns">
+        <button class="btn-primary"
+          onclick="document.getElementById('simulator').scrollIntoView({behavior:'smooth'})">Open Simulator</button>
+        <button class="btn-outline" onclick="document.getElementById('trends').scrollIntoView({behavior:'smooth'})">See
+          Trends →</button>
+      </div>
+    </div>
+    <div class="scroll-cue">Scroll for sections</div>
+    <div class="sdg-strip">
+      <span>SDG 13</span> Climate Action &nbsp;·&nbsp;
+      <span>SDG 12</span> Responsible Consumption &nbsp;·&nbsp;
+      <span>SDG 14</span> Life Below Water &nbsp;·&nbsp;
+      <span>SDG 15</span> Life on Land
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="about">
+    <div class="section-wrap">
+      <div class="about-left">
+        <div class="section-label">About This Tool</div>
+        <h2 class="section-title" style="color:var(--sand)">Play with<br>causes &<br>outcomes.</h2>
+        <p class="section-sub">Carbon Playground lets you manipulate greenhouse gas concentrations and policy choices,
+          then see the cascading climate consequences — backed by simplified IPCC AR6 radiative forcing equations.</p>
+        <div class="learn-grid" style="margin-top:2rem">
+          <div class="learn-item">Greenhouse gases add <strong style="color:var(--sand)">radiative forcing</strong>
+            (W/m²)</div>
+          <div class="learn-item">Cutting <strong style="color:var(--sand)">methane</strong> reduces near-term warming
+            fastest</div>
+          <div class="learn-item"><strong style="color:var(--sand)">Renewables</strong> and waste cuts lower effective
+            CO₂</div>
+          <div class="learn-item"><strong style="color:var(--sand)">Deforestation</strong> accelerates forcing beyond
+            gases alone</div>
+        </div>
+      </div>
+      <div class="about-right">
+        <div class="about-card">
+          <h4>The Science</h4>
+          <p>Uses simplified IPCC AR6 RF equations: RF<sub>CO₂</sub> = 5.35 × ln(C/C₀). CH₄ and N₂O use
+            overlap-corrected formulas. Educational approximation — not a forecast model.</p>
+        </div>
+        <div class="about-card">
+          <h4>SDG Connection</h4>
+          <p>Built around <strong style="color:var(--sand)">SDG 13: Climate Action</strong> and SDG 12: Responsible
+            Consumption. Every parameter maps directly to real policy levers nations use in NDCs.</p>
+        </div>
+        <div class="about-card">
+          <h4>The Team</h4>
+          <p>Made by <strong style="color:var(--sand)">Syntax Syndicate</strong> for the <strong
+              style="color:var(--sand)">CHIREC Hackathon 2025</strong>. Built to make climate science tangible and
+            interactive for everyone.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- TRENDS -->
+  <section id="trends">
+    <div class="section-wrap">
+      <div class="news-masthead">
+        <div>
+          <div class="section-label">Latest Intelligence</div>
+          <h2 class="section-title">Climate<br>Briefing</h2>
+        </div>
+        <div class="news-date">February 2026 · Live Data</div>
+      </div>
+
+      <div class="news-tabs">
+        <button class="news-tab active" onclick="switchNewsTab('curated')">Curated</button>
+        <button class="news-tab" onclick="switchNewsTab('live')">Live Feed</button>
+      </div>
+      <div id="news-curated">
+        <div class="news-layout">
+          <div>
+            <div class="news-feature">
+              <span class="news-tag tag-critical">Critical</span>
+              <h3>"Point of No Return" Scientists warn of irreversible tipping points</h3>
+              <p>Multiple Earth systems — AMOC ocean currents, the Greenland ice sheet, Amazon rainforest, and West
+                Antarctic ice — are showing simultaneous destabilization signals. Scientists warn that crossing one
+                tipping point can cascade into others, creating runaway warming scenarios no policy can reverse.</p>
+              <div class="meta">
+                <span>Nature Climate Change</span>
+                <span>Feb 11, 2026</span>
+              </div>
+            </div>
+            <div class="news-feature" style="margin-top:2rem">
+              <span class="news-tag tag-warning">Data Alert</span>
+              <h3>CO₂ surge: 3.5 ppm in a single year — a record never seen before</h3>
+              <p>Global CO₂ jumped 3.5 ppm from 2023 to 2024, the steepest annual rise since systematic measurements
+                began
+                at Mauna Loa in 1957. Wildfires, El Niño-driven sink reduction, and fossil fuel expansion all
+                contributed.
+                The 2026 forecast sits at 429.4 ppm — and climbing.</p>
+              <div class="meta">
+                <span>WMO / Met Office</span>
+                <span>Feb 4, 2026</span>
+              </div>
+            </div>
+          </div>
+          <div class="news-sidebar">
+            <div class="news-item">
+              <span class="news-tag tag-warning" style="font-size:0.65rem;padding:0.2rem 0.5rem">Impact</span>
+              <h4>2024 confirmed hottest year — 1.55°C above baseline</h4>
+              <p>Ocean heat content rose by 23 zettajoules in a single year, intensifying storm systems and accelerating
+                ice melt globally.</p>
+              <div class="meta" style="font-size:0.75rem;color:var(--slate);margin-top:0.5rem;display:flex;gap:0.5rem">
+                <span>WMO · Jan 2026</span>
+              </div>
+            </div>
+            <div class="news-item">
+              <span class="news-tag tag-info" style="font-size:0.65rem;padding:0.2rem 0.5rem">Research</span>
+              <h4>Methane at 1941 ppb — 28× more potent than CO₂</h4>
+              <p>Every tonne of CH₄ traps 28× the heat of CO₂ over 100 years. Agriculture, landfills and fossil fuel
+                leaks
+                are primary sources.</p>
+              <div class="meta" style="font-size:0.75rem;color:var(--slate);margin-top:0.5rem;display:flex;gap:0.5rem">
+                <span>IPCC AR6 · 2026</span>
+              </div>
+            </div>
+            <div class="news-item">
+              <span class="news-tag tag-info" style="font-size:0.65rem;padding:0.2rem 0.5rem">Policy</span>
+              <h4>Carbon sinks weakening under El Niño drought stress</h4>
+              <p>Forests and oceans absorb ~50% of emissions annually. During El Niño, uptake drops sharply as droughts
+                reduce forest carbon uptake.</p>
+              <div class="meta" style="font-size:0.75rem;color:var(--slate);margin-top:0.5rem;display:flex;gap:0.5rem">
+                <span>WMO · Feb 2026</span>
+              </div>
+            </div>
+            <div class="news-item">
+              <span class="news-tag tag-good" style="font-size:0.65rem;padding:0.2rem 0.5rem">Progress</span>
+              <h4>India's ₹400B clean energy push accelerates transition</h4>
+              <p>EAAA Alternatives announces major clean energy investment in India as part of accelerating Asia-Pacific
+                decarbonization plans.</p>
+              <div class="meta" style="font-size:0.75rem;color:var(--slate);margin-top:0.5rem;display:flex;gap:0.5rem">
+                <span>Reuters · Feb 2026</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div><!-- end news-curated -->
+      <div id="news-live" style="display:none">
+        <div class="live-feed-grid" id="live-feed-grid"></div>
+        <div class="feed-status" id="feed-status"><span class="dot"></span> Loading live feed...</div>
+      </div>
+      <div class="data-strip">
+        <div class="data-cell">
+          <div class="val">429.4</div>
+          <div class="lbl">CO₂ ppm (2026)</div>
+          <div class="chg">↑ 2.37 ppm/yr</div>
+        </div>
+        <div class="data-cell">
+          <div class="val">1941</div>
+          <div class="lbl">CH₄ ppb</div>
+          <div class="chg">↑ +166% pre-ind.</div>
+        </div>
+        <div class="data-cell">
+          <div class="val">+1.55°C</div>
+          <div class="lbl">Warming 2024</div>
+          <div class="chg">↑ Hottest year</div>
+        </div>
+        <div class="data-cell">
+          <div class="val">3.5</div>
+          <div class="lbl">ppm record jump</div>
+          <div class="chg">↑ Highest since 1957</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- VISUALISE -->
+  <section id="visualise">
+    <div class="section-wrap">
+      <div class="section-label">Global Impact</div>
+      <h2 class="section-title">Climate<br>Atlas</h2>
+      <p class="section-sub" style="color:rgba(245,240,232,0.65)">Rotate the globe and hover any country to inspect
+        local climate pressure and live scenario shifts.</p>
+      <div class="globe-layout">
+        <div class="globe-container" id="globe-container">
+          <!-- tooltip -->
+          <div id="globe-tooltip"
+            style="position:absolute;pointer-events:none;z-index:10;opacity:0;transition:opacity 0.2s;background:rgba(12,10,9,0.92);border:1px solid rgba(201,76,30,0.4);border-radius:10px;padding:0.9rem 1.1rem;max-width:230px;backdrop-filter:blur(12px)">
+            <div id="gt-name" style="font-weight:700;font-size:0.95rem;color:#f5f0e8;margin-bottom:0.35rem"></div>
+            <div id="gt-threat" style="font-size:0.78rem;color:rgba(245,240,232,0.75);line-height:1.5"></div>
+            <div id="gt-stat" style="font-size:0.72rem;color:var(--ember);margin-top:0.4rem;font-weight:600"></div>
+          </div>
+        </div>
+        <div class="globe-controls">
+          <select class="globe-metric-select" id="globe-metric" onchange="updateGlobeMetric()">
+            <option value="risk">Overall Climate Risk</option>
+            <option value="temp">Temperature Vulnerability</option>
+            <option value="ice">Ice & Polar Melt</option>
+            <option value="co2">CO₂ Emissions per Capita</option>
+            <option value="renewable">Renewable Energy Share</option>
+          </select>
+          <div class="globe-legend"><span>Low</span>
+            <div class="legend-bar"></div><span>High</span>
+          </div>
+          <div class="globe-stats" id="globe-stats">
+            <div class="globe-stat-card" id="globe-hover-card" style="transition:all 0.3s">
+              <h5>Hover a country</h5>
+              <div class="gval" id="gs-most">Global Atlas</div>
+              <div class="gsub" id="gs-most-sub">Rotate &amp; hover to explore threats</div>
+            </div>
+            <div class="globe-stat-card">
+              <h5>Scenario Warming</h5>
+              <div class="gval" id="gs-least">+1.55°C</div>
+              <div class="gsub" id="gs-least-sub">Driven by active simulator mode</div>
+            </div>
+            <div class="globe-stat-card">
+              <h5>Sea Level Outlook</h5>
+              <div class="gval" id="gs-avg">+0.21 m</div>
+              <div class="gsub" id="gs-avg-sub">Projected rise by 2100</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- SIMULATOR -->
+  <section id="simulator">
+    <div class="section-wrap">
+      <div class="section-label">Interactive Tool</div>
+      <h2 class="section-title">Climate Impact<br>Simulator</h2>
+      <p class="section-sub">Adjust your personal habits or global parameters to see cascading climate consequences in
+        real time.</p>
+
+      <div class="sim-grid">
+        <!-- Controls -->
+        <div class="sim-controls">
+          <h3>Control Parameters</h3>
+
+          <!-- MODE TOGGLE -->
+          <div class="mode-toggle-wrap" id="mode-toggle-wrap">
+            <span class="mode-toggle-label" id="mode-label-sci" style="color:var(--ember);font-weight:700">
+              Science</span>
+            <div class="mode-switch" id="mode-switch" onclick="toggleMode()">
+              <div class="mode-switch-knob"></div>
+            </div>
+            <span class="mode-toggle-label" id="mode-label-life">Everyday Life</span>
+          </div>
+
+          <!-- SCIENCE MODE SLIDERS -->
+          <div id="sliders-science">
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">CO₂ Concentration</span>
+                <span class="ctrl-val" id="v-co2">420 ppm</span>
+              </div>
+              <input type="range" id="s-co2" min="280" max="800" value="420" step="1">
+              <div class="ctrl-sub">Pre-industrial: 280 ppm · Current: ~429 ppm</div>
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Methane CH₄</span>
+                <span class="ctrl-val" id="v-ch4">1900 ppb</span>
+              </div>
+              <input type="range" id="s-ch4" min="700" max="4000" value="1900" step="10">
+              <div class="ctrl-sub">Pre-industrial: 722 ppb · Current: ~1941 ppb</div>
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Nitrous Oxide N₂O</span>
+                <span class="ctrl-val" id="v-n2o">335 ppb</span>
+              </div>
+              <input type="range" id="s-n2o" min="260" max="500" value="335" step="1">
+              <div class="ctrl-sub">Pre-industrial: 270 ppb · Current: ~338 ppb</div>
+            </div>
+            <div class="sim-divider"></div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Renewable Energy Share</span>
+                <span class="ctrl-val" id="v-ren">20%</span>
+              </div>
+              <input type="range" id="s-ren" min="0" max="100" value="20" step="1">
+              <div class="ctrl-sub">Global average: ~30% · SDG target: 75%+</div>
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Waste Reduction</span>
+                <span class="ctrl-val" id="v-waste">0%</span>
+              </div>
+              <input type="range" id="s-waste" min="0" max="60" value="0" step="1">
+              <div class="ctrl-sub">Reduces landfill methane emissions</div>
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Deforestation Rate</span>
+                <span class="ctrl-val" id="v-def">0.3%/yr</span>
+              </div>
+              <input type="range" id="s-def" min="0" max="2" value="0.3" step="0.1">
+              <div class="ctrl-sub">0% = full forest protection · 2% = crisis rate</div>
+            </div>
+          </div>
+
+          <!-- EVERYDAY LIFE MODE SLIDERS -->
+          <div id="sliders-life" style="display:none">
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Showers Shortened (min/day)</span>
+                <span class="ctrl-val" id="v-shower">0 min</span>
+              </div>
+              <input type="range" id="s-shower" min="0" max="10" value="0" step="0.5" oninput="renderLife()">
+              <div class="ctrl-sub">Each minute saved = ~8L water + less heating energy</div>
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Car Trips Replaced by Walking/Cycling</span>
+                <span class="ctrl-val" id="v-trips">0 trips/wk</span>
+              </div>
+              <input type="range" id="s-trips" min="0" max="14" value="0" step="1" oninput="renderLife()">
+              <div class="ctrl-sub">Average car trip = 12km = ~2.4kg CO₂</div>
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Meat-Free Days per Week</span>
+                <span class="ctrl-val" id="v-meat">0 days</span>
+              </div>
+              <input type="range" id="s-meat" min="0" max="7" value="0" step="1" oninput="renderLife()">
+              <div class="ctrl-sub">Beef has 27× the carbon footprint of chicken</div>
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Home Energy Saving Actions</span>
+                <span class="ctrl-val" id="v-energy">0</span>
+              </div>
+              <input type="range" id="s-energy" min="0" max="10" value="0" step="1" oninput="renderLife()">
+              <div class="ctrl-sub">LED bulbs, shorter standby, smart thermostat</div>
+            </div>
+            <div class="ctrl-group">
+              <div class="ctrl-header">
+                <span class="ctrl-label">Trees Planted per Year</span>
+                <span class="ctrl-val" id="v-trees">0</span>
+              </div>
+              <input type="range" id="s-trees" min="0" max="50" value="0" step="1" oninput="renderLife()">
+              <div class="ctrl-sub">1 tree absorbs ~21kg CO₂/year</div>
+            </div>
+            <div
+              style="margin-top:1.2rem;padding:0.9rem;background:rgba(201,76,30,0.07);border-radius:8px;border:1px solid rgba(201,76,30,0.18)">
+              <div
+                style="font-size:0.72rem;font-weight:700;letter-spacing:1.5px;text-transform:uppercase;color:var(--ember);margin-bottom:0.5rem">
+                Scale Impact Across People</div>
+              <div class="ctrl-header" style="margin-bottom:0.4rem">
+                <span class="ctrl-label" style="font-size:0.82rem">Number of People</span>
+                <span class="ctrl-val" id="v-people">1</span>
+              </div>
+              <input type="range" id="s-people" min="1" max="1000000" value="1" step="1" oninput="renderLife()">
+              <div class="ctrl-sub">See what happens when many people act together</div>
+            </div>
+          </div>
+
+          <div class="sim-divider"></div>
+          <button class="btn-sim" id="btn-impacts" onclick="openImpacts()">View Impact Visualization →</button>
+          <button class="btn-sim-outline" id="btn-reset" onclick="resetSim()">Reset Defaults</button>
+        </div>
+
+        <!-- Results -->
+        <div class="sim-results">
+          <div class="results-header">
+            Live Results
+            <span class="live-badge"><span class="live-dot"></span> Live</span>
+          </div>
+
+          <!-- SCIENCE mode results -->
+          <div id="results-science">
+            <div class="metric-row">
+              <div class="metric-card" id="mc-temp">
+                <div class="metric-label">Radiative Forcing</div>
+                <div class="metric-val" id="r-rf">0.00 W/m²</div>
+                <div class="metric-change" id="r-rf-c">Baseline</div>
+              </div>
+              <div class="metric-card" id="mc-dt">
+                <div class="metric-label">Equilibrium Warming ΔT</div>
+                <div class="metric-val" id="r-dt">0.00°C</div>
+                <div class="metric-change" id="r-dt-c">Baseline</div>
+              </div>
+              <div class="metric-card" id="mc-slr">
+                <div class="metric-label">Sea Level Rise by 2100</div>
+                <div class="metric-val" id="r-slr">0.00 m</div>
+                <div class="metric-change" id="r-slr-c">Baseline</div>
+              </div>
+              <div class="metric-card" id="mc-ph">
+                <div class="metric-label">Ocean pH</div>
+                <div class="metric-val" id="r-ph">8.20</div>
+                <div class="metric-change" id="r-ph-c">Pre-industrial: 8.20</div>
+              </div>
+            </div>
+            <div class="chart-card">
+              <h4>Forcing Breakdown by Source (W/m²)</h4>
+              <canvas id="chart-contrib" height="160"></canvas>
+            </div>
+            <div class="chart-card">
+              <h4>Temperature Projection Pathway</h4>
+              <canvas id="chart-pathway" height="160"></canvas>
+            </div>
+          </div>
+
+          <!-- EVERYDAY LIFE mode results -->
+          <div id="results-life" style="display:none">
+            <div class="metric-row">
+              <div class="metric-card good">
+                <div class="metric-label">Water Saved / Day</div>
+                <div class="metric-val" id="r-water">0 L</div>
+                <div class="metric-change neg" id="r-water-c">per person</div>
+              </div>
+              <div class="metric-card good">
+                <div class="metric-label">CO₂ Avoided / Year</div>
+                <div class="metric-val" id="r-co2life">0 kg</div>
+                <div class="metric-change neg" id="r-co2life-c">per person</div>
+              </div>
+              <div class="metric-card good">
+                <div class="metric-label">Car-km Offset / Year</div>
+                <div class="metric-val" id="r-carlife">0 km</div>
+                <div class="metric-change neg" id="r-carlife-c">equivalent</div>
+              </div>
+              <div class="metric-card good">
+                <div class="metric-label">Energy Saved / Year</div>
+                <div class="metric-val" id="r-energylife">0 kWh</div>
+                <div class="metric-change neg" id="r-energylife-c">per person</div>
+              </div>
+            </div>
+            <div class="metric-row life-climate-row">
+              <div class="metric-card" id="mc-life-rf">
+                <div class="metric-label">Radiative Forcing</div>
+                <div class="metric-val" id="life-r-rf">0.00 W/m²</div>
+                <div class="metric-change" id="life-r-rf-c">Translated from daily habits</div>
+              </div>
+              <div class="metric-card" id="mc-life-dt">
+                <div class="metric-label">Equilibrium Warming ΔT</div>
+                <div class="metric-val" id="life-r-dt">+1.55°C</div>
+                <div class="metric-change" id="life-r-dt-c">Everyday mode climate response</div>
+              </div>
+              <div class="metric-card" id="mc-life-slr">
+                <div class="metric-label">Sea Level Rise by 2100</div>
+                <div class="metric-val" id="life-r-slr">+0.21 m</div>
+                <div class="metric-change" id="life-r-slr-c">Uses same impact model</div>
+              </div>
+              <div class="metric-card" id="mc-life-ph">
+                <div class="metric-label">Ocean pH</div>
+                <div class="metric-val" id="life-r-ph">8.05</div>
+                <div class="metric-change" id="life-r-ph-c">Pre-industrial: 8.20</div>
+              </div>
+            </div>
+            <!-- Population scale panel -->
+            <div class="chart-card" style="position:relative;overflow:hidden">
+              <h4 id="pop-scale-title">If 1 person does this...</h4>
+              <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:1rem;margin-top:1rem">
+                <div
+                  style="text-align:center;padding:1rem;background:rgba(45,90,39,0.08);border-radius:8px;border:1px solid rgba(45,90,39,0.2)">
+                  <div style="font-size:1.5rem;font-weight:900;font-family:'Playfair Display',serif;color:var(--forest)"
+                    id="pop-water">0</div>
+                  <div style="font-size:0.7rem;color:var(--slate);margin-top:0.3rem">Glasses of water saved/day<br><span
+                      style="font-size:0.65rem;opacity:0.7">(1 glass = 250mL)</span></div>
+                </div>
+                <div
+                  style="text-align:center;padding:1rem;background:rgba(201,76,30,0.08);border-radius:8px;border:1px solid rgba(201,76,30,0.2)">
+                  <div style="font-size:1.5rem;font-weight:900;font-family:'Playfair Display',serif;color:var(--ember)"
+                    id="pop-co2">0</div>
+                  <div style="font-size:0.7rem;color:var(--slate);margin-top:0.3rem">Tonnes CO₂ avoided/year</div>
+                </div>
+                <div
+                  style="text-align:center;padding:1rem;background:rgba(74,144,184,0.08);border-radius:8px;border:1px solid rgba(74,144,184,0.2)">
+                  <div style="font-size:1.5rem;font-weight:900;font-family:'Playfair Display',serif;color:var(--sky)"
+                    id="pop-trees">0</div>
+                  <div style="font-size:0.7rem;color:var(--slate);margin-top:0.3rem">Equivalent trees planted</div>
+                </div>
+              </div>
+              <div style="margin-top:1.2rem;padding:0.9rem;background:rgba(28,28,30,0.04);border-radius:8px">
+                <div
+                  style="font-size:0.72rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--slate);margin-bottom:0.6rem">
+                  Collective Impact</div>
+                <div style="font-size:0.9rem;line-height:1.6;color:var(--charcoal)" id="pop-narrative">Move the sliders
+                  to see your personal impact.</div>
+              </div>
+            </div>
+            <div class="chart-card life-breakdown-card">
+              <h4>Your Annual CO₂ Savings Mix</h4>
+              <div class="life-breakdown">
+                <div class="life-break-row">
+                  <div class="life-break-label">Showers</div>
+                  <div class="life-break-track">
+                    <div class="life-break-fill" id="life-fill-shower"></div>
+                  </div>
+                  <div class="life-break-val" id="life-val-shower">0 kg</div>
+                </div>
+                <div class="life-break-row">
+                  <div class="life-break-label">Transport</div>
+                  <div class="life-break-track">
+                    <div class="life-break-fill" id="life-fill-trips"></div>
+                  </div>
+                  <div class="life-break-val" id="life-val-trips">0 kg</div>
+                </div>
+                <div class="life-break-row">
+                  <div class="life-break-label">Diet</div>
+                  <div class="life-break-track">
+                    <div class="life-break-fill" id="life-fill-meat"></div>
+                  </div>
+                  <div class="life-break-val" id="life-val-meat">0 kg</div>
+                </div>
+                <div class="life-break-row">
+                  <div class="life-break-label">Home Energy</div>
+                  <div class="life-break-track">
+                    <div class="life-break-fill" id="life-fill-energy"></div>
+                  </div>
+                  <div class="life-break-val" id="life-val-energy">0 kg</div>
+                </div>
+                <div class="life-break-row">
+                  <div class="life-break-label">Tree Planting</div>
+                  <div class="life-break-track">
+                    <div class="life-break-fill" id="life-fill-trees"></div>
+                  </div>
+                  <div class="life-break-val" id="life-val-trees">0 kg</div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="insights-card">
+            <div class="ins-head">AI-Powered Insights</div>
+            <div id="insights-box"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <div class="fl">Carbon Playground</div>
+    <div class="fr">Built by Syntax Syndicate · CHIREC Hackathon 2025 · SDG 13 Climate Action · Science: Simplified IPCC
+      AR6</div>
+  </footer>
+
+  <script>
+    // ─── PHYSICS ENGINE ───
+    const BASE = { CO2: 280, CH4: 722, N2O: 270 };
+    const BASELINE_SCENARIO = { co2: 420, ch4: 1900, n2o: 335, ren: 20, waste: 0, def: 0.3 };
+
+    function clamp(v, min, max) { return Math.min(max, Math.max(min, v)); }
+    const r1 = (v) => (Math.round(v * 10) / 10).toFixed(1);
+    const r2 = (v) => (Math.round(v * 100) / 100).toFixed(2);
+
+    function RF_CO2(C) { return 5.35 * Math.log(C / BASE.CO2) }
+    function f_overlap(M, N) {
+      const t = 1 + 2.01e-5 * Math.pow(M * N, 0.75) + 5.31e-15 * M * Math.pow(M * N, 1.52);
+      return 0.47 * Math.log(t);
+    }
+    function RF_CH4(M, N) {
+      return 0.036 * (Math.sqrt(M) - Math.sqrt(BASE.CH4)) - (f_overlap(M, BASE.N2O) - f_overlap(BASE.CH4, BASE.N2O));
+    }
+    function RF_N2O(N, M) {
+      return 0.12 * (Math.sqrt(N) - Math.sqrt(BASE.N2O)) - (f_overlap(BASE.CH4, N) - f_overlap(BASE.CH4, BASE.N2O));
+    }
+
+    function compute(co2, ch4, n2o, ren, waste, def) {
+      const renF = 1 - 0.6 * (ren / 100);
+      const wasteF = 1 - 0.25 * (waste / 60);
+      const rCO2 = RF_CO2(co2) * renF * 0.95;
+      const rCH4 = RF_CH4(ch4, n2o) * wasteF;
+      const rN2O = RF_N2O(n2o, ch4) * (0.9 * renF + 0.1);
+      const rDef = 0.12 * def;
+      const rf = Math.max(0, rCO2 + rCH4 + rN2O + rDef);
+      const dT = rf * 0.8;
+      const slr = dT * 0.3;
+      const pH = 8.2 - (co2 - 280) * 0.00045;
+      return { rf, dT, slr, pH, parts: { CO2: Math.max(0, rCO2), CH4: Math.max(0, rCH4), N2O: Math.max(0, rN2O), Land: rDef } };
+    }
+
+    // ─── CHARTS ───
+    let chartContrib, chartPathway;
+
+    function initCharts() {
+      chartContrib = new Chart(document.getElementById('chart-contrib'), {
+        type: 'bar',
+        data: {
+          labels: ['CO₂', 'CH₄', 'N₂O', 'Land Use'],
+          datasets: [{
+            data: [0, 0, 0, 0],
+            backgroundColor: ['rgba(201,76,30,0.7)', 'rgba(74,124,89,0.7)', 'rgba(26,74,107,0.7)', 'rgba(139,111,71,0.7)'],
+            borderColor: ['#c94c1e', '#4a7c59', '#1a4a6b', '#8b6f47'],
+            borderWidth: 1.5, borderRadius: 4
+          }]
+        },
+        options: {
+          responsive: true, plugins: { legend: { display: false } },
+          scales: {
+            y: { beginAtZero: true, grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { size: 11 } } },
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+
+      chartPathway = new Chart(document.getElementById('chart-pathway'), {
+        type: 'line',
+        data: {
+          labels: ['2024', '2030', '2040', '2050', '2060', '2075', '2100'],
+          datasets: [
+            {
+              label: 'Your Scenario', data: [1.55, 1.7, 1.9, 2.1, 2.2, 2.3, 2.4],
+              borderColor: '#c94c1e', backgroundColor: 'rgba(201,76,30,0.08)',
+              fill: true, tension: 0.4, borderWidth: 2.5, pointRadius: 3
+            },
+            {
+              label: '1.5°C Target', data: [1.55, 1.5, 1.5, 1.5, 1.5, 1.5, 1.5],
+              borderColor: '#4a7c59', borderDash: [5, 5], borderWidth: 1.5, pointRadius: 0, fill: false
+            },
+            {
+              label: '2°C Limit', data: [1.55, 1.7, 1.85, 2.0, 2.0, 2.0, 2.0],
+              borderColor: '#d4870a', borderDash: [3, 3], borderWidth: 1.5, pointRadius: 0, fill: false
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          plugins: { legend: { display: true, position: 'bottom', labels: { font: { size: 11 }, boxWidth: 12 } } },
+          scales: {
+            y: { grid: { color: 'rgba(0,0,0,0.05)' }, ticks: { font: { size: 11 }, callback: v => v + '°C' } },
+            x: { grid: { display: false }, ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    function updateCharts(parts, dT) {
+      chartContrib.data.datasets[0].data = [parts.CO2, parts.CH4, parts.N2O, parts.Land];
+      chartContrib.update('none');
+
+      // Project pathway
+      const slope = dT / 1.55;
+      const base = 1.55;
+      chartPathway.data.datasets[0].data = [
+        base,
+        +(base + slope * 0.2).toFixed(2),
+        +(base + slope * 0.5).toFixed(2),
+        +(base + slope * 0.8).toFixed(2),
+        +(base + slope * 1.0).toFixed(2),
+        +(base + slope * 1.2).toFixed(2),
+        +(base + slope * 1.5).toFixed(2)
+      ];
+      chartPathway.update('none');
+    }
+
+    function applyThemeToCharts(dark) {
+      if (!chartContrib || !chartPathway) return;
+      const tickColor = dark ? '#dcc8b4' : '#4a5568';
+      const gridColor = dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.05)';
+      chartContrib.options.scales.x.ticks.color = tickColor;
+      chartContrib.options.scales.y.ticks.color = tickColor;
+      chartContrib.options.scales.y.grid.color = gridColor;
+
+      chartPathway.options.scales.x.ticks.color = tickColor;
+      chartPathway.options.scales.y.ticks.color = tickColor;
+      chartPathway.options.scales.y.grid.color = gridColor;
+      chartPathway.options.plugins.legend.labels.color = tickColor;
+      chartContrib.update('none');
+      chartPathway.update('none');
+    }
+
+    // ─── UI UPDATE ───
+    function setCardStatus(id, level) {
+      const el = document.getElementById(id);
+      el.className = 'metric-card';
+      if (level === 'bad') el.classList.add('bad');
+      else if (level === 'warn') el.classList.add('warn');
+      else el.classList.add('good');
+    }
+
+    let lastOut = { ...compute(BASELINE_SCENARIO.co2, BASELINE_SCENARIO.ch4, BASELINE_SCENARIO.n2o, BASELINE_SCENARIO.ren, BASELINE_SCENARIO.waste, BASELINE_SCENARIO.def), ...BASELINE_SCENARIO };
+
+    function commitScenario(out) {
+      lastOut = { ...out };
+      updateAtlasFromScenario(lastOut);
+      if (typeof updateVisuals === 'function') updateVisuals(lastOut);
+    }
+
+    function renderScienceMetrics(out) {
+      document.getElementById('r-rf').textContent = r1(out.rf) + ' W/m²';
+      document.getElementById('r-dt').textContent = '+' + r1(out.dT) + '°C';
+      document.getElementById('r-slr').textContent = '+' + r2(out.slr) + ' m';
+      document.getElementById('r-ph').textContent = r2(out.pH);
+
+      setCardStatus('mc-dt', out.dT > 2 ? 'bad' : out.dT > 1.5 ? 'warn' : 'good');
+      setCardStatus('mc-slr', out.slr > 0.5 ? 'bad' : out.slr > 0.25 ? 'warn' : 'good');
+      setCardStatus('mc-ph', out.pH < 8.0 ? 'bad' : out.pH < 8.1 ? 'warn' : 'good');
+
+      document.getElementById('r-dt-c').textContent = out.dT > 2 ? 'Above 2°C limit' : out.dT > 1.5 ? 'Above 1.5°C target' : 'Within 1.5°C';
+      document.getElementById('r-dt-c').className = 'metric-change ' + (out.dT > 1.5 ? 'pos' : 'neg');
+      document.getElementById('r-slr-c').textContent = out.slr > 0.5 ? 'High risk coastal flooding' : out.slr > 0.25 ? 'Moderate sea level threat' : 'Manageable range';
+      document.getElementById('r-ph-c').textContent = out.pH < 8.0 ? 'Severe acidification' : 'Pre-industrial: 8.20 · -' + r2(8.2 - out.pH) + ' units';
+    }
+
+    function render() {
+      const co2 = +document.getElementById('s-co2').value;
+      const ch4 = +document.getElementById('s-ch4').value;
+      const n2o = +document.getElementById('s-n2o').value;
+      const ren = +document.getElementById('s-ren').value;
+      const waste = +document.getElementById('s-waste').value;
+      const def = +document.getElementById('s-def').value;
+
+      document.getElementById('v-co2').textContent = co2 + ' ppm';
+      document.getElementById('v-ch4').textContent = ch4 + ' ppb';
+      document.getElementById('v-n2o').textContent = n2o + ' ppb';
+      document.getElementById('v-ren').textContent = ren + '%';
+      document.getElementById('v-waste').textContent = waste + '%';
+      document.getElementById('v-def').textContent = def + '%/yr';
+
+      const out = compute(co2, ch4, n2o, ren, waste, def);
+      const scenario = { ...out, co2, ch4, n2o, ren, waste, def };
+      commitScenario(scenario);
+
+      renderScienceMetrics(out);
+      updateCharts(out.parts, out.dT);
+      updateInsights(out, co2, ch4, ren, waste, def);
+    }
+
+    function updateInsights(out, co2, ch4, ren, waste, def) {
+      const icon = (name) => {
+        const map = {
+          alert: "<svg viewBox='0 0 24 24'><path d='M12 3 3 20h18L12 3Zm0 6v5m0 3h.01'/></svg>",
+          check: "<svg viewBox='0 0 24 24'><path d='m5 12 4 4 10-10'/></svg>",
+          bolt: "<svg viewBox='0 0 24 24'><path d='M13 2 5 14h6l-1 8 8-12h-6l1-8Z'/></svg>",
+          star: "<svg viewBox='0 0 24 24'><path d='m12 3 2.7 5.4 6 .9-4.3 4.2 1 6-5.4-2.9-5.4 2.9 1-6L3.3 9.3l6-.9L12 3Z'/></svg>",
+          cycle: "<svg viewBox='0 0 24 24'><path d='M21 12a9 9 0 0 1-15 6.7M3 12a9 9 0 0 1 15-6.7M3 16v2h2m16-12V4h-2'/></svg>",
+          leaf: "<svg viewBox='0 0 24 24'><path d='M20 4c-9 0-14 5-14 12 0 2 2 4 4 4 7 0 10-5 10-16Z'/><path d='M8 16c2-2 4-4 7-5'/></svg>",
+          globe: "<svg viewBox='0 0 24 24'><circle cx='12' cy='12' r='9'/><path d='M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18'/></svg>",
+          wave: "<svg viewBox='0 0 24 24'><path d='M3 15c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2M3 11c2 0 2-2 4-2s2 2 4 2 2-2 4-2 2 2 4 2 2-2 2-2'/></svg>"
+        };
+        return map[name] || map.alert;
+      };
+      const lines = [];
+      const target = 1.5;
+      if (out.dT > 2.0) {
+        lines.push({ icon: icon('alert'), title: 'Critical Warming', text: `At +${out.dT.toFixed(2)}°C, multiple tipping points become likely. Reduce forcing by ${((out.dT - target) / 0.8).toFixed(2)} W/m² to approach safety.` });
+      } else if (out.dT < 1.5) {
+        lines.push({ icon: icon('check'), title: 'Paris Aligned', text: `Warming of +${out.dT.toFixed(2)}°C stays within the 1.5°C threshold. Carbon capture and nature-based solutions can lock in this outcome.` });
+      } else {
+        lines.push({ icon: icon('alert'), title: 'Borderline Scenario', text: `At +${out.dT.toFixed(2)}°C, some irreversible changes begin. Cutting renewables gap and waste are the fastest levers.` });
+      }
+      if (ren < 40) lines.push({ icon: icon('bolt'), title: 'Renewables Gap', text: `${ren}% renewable share is below the 75% SDG target. Scaling to 75% could cut CO₂ forcing by ~1.2 W/m² annually.` });
+      if (ren > 70) lines.push({ icon: icon('star'), title: 'Clean Energy Leader', text: `${ren}% renewables dramatically reduces fossil forcing. Combined with storage scale-up, this enables full decarbonization.` });
+      if (waste > 30) lines.push({ icon: icon('cycle'), title: 'Circular Economy Gains', text: `${waste}% waste reduction cuts landfill CH₄ by ~${Math.round(waste * 0.4)}%. Supports SDG 12 and creates measurable near-term climate benefits.` });
+      if (ch4 > 2000) lines.push({ icon: icon('alert'), title: 'Methane Alert', text: `CH₄ at ${ch4} ppb is ${((ch4 - 722) / 722 * 100).toFixed(0)}% above pre-industrial. At 28× CO₂ potency, this is the fastest lever for rapid near-term cooling.` });
+      if (def > 1.0) lines.push({ icon: icon('leaf'), title: 'Deforestation Risk', text: `${def}%/yr deforestation adds ${(0.12 * def).toFixed(2)} W/m² forcing beyond gases alone. Halting deforestation is one of the cheapest climate solutions.` });
+      if (co2 < 380) lines.push({ icon: icon('globe'), title: 'Carbon Recovery', text: `CO₂ below 380 ppm suggests successful drawdown. Natural sinks begin stabilizing; ocean acidification starts reversing.` });
+      if (out.pH < 8.0) lines.push({ icon: icon('wave'), title: 'Coral Crisis', text: `pH ${out.pH.toFixed(3)} is below the critical 8.0 threshold. Most coral reef systems collapse below this level, affecting ~500M people.` });
+
+      document.getElementById('insights-box').innerHTML = lines.map(l => `
+      <div class="insight-row">
+        <div class="ins-icon">${l.icon}</div>
+        <div class="ins-text"><strong>${l.title}:</strong> ${l.text}</div>
+      </div>
+  `).join('');
+    }
+
+    // ─── IMPACTS PAGE ───
+    function openImpacts() {
+      const out = lastOut;
+      if (!out.dT) { lifeMode ? renderLife() : render(); }
+      const o = lastOut;
+
+      // Scene 0 summary
+      document.getElementById('intro-summary').textContent =
+        `CO₂: ${Math.round(o.co2)} ppm · CH₄: ${Math.round(o.ch4)} ppb · Renewables: ${Math.round(o.ren)}% · ΔT: +${r1(o.dT || 1.55)}°C`;
+
+      // Scene 1: Temperature
+      document.getElementById('sc-temp').textContent = '+' + r1(o.dT || 1.55) + '°C';
+      const dt = o.dT || 1.55;
+      document.getElementById('sc-temp-desc').textContent = dt > 2.5 ?
+        'This is a severe heat scenario. Outdoor work, crops, and water systems face continuous pressure.' :
+        dt > 2.0 ? 'This level is beyond the safer global range. Heatwaves and crop losses become much more common.' :
+          dt > 1.5 ? 'This is above the Paris 1.5°C goal. Risk rises steadily for health, food, and infrastructure.' :
+            'Closer to the safer range. Impacts still exist, but large-scale damage is more controllable.';
+      document.getElementById('sc-temp-fact').textContent =
+        dt > 2 ? 'Each additional 0.5°C of warming doubles the number of people exposed to extreme heat events.' :
+          '97% of scientists agree warming is primarily human-caused (IPCC AR6, 2021).';
+      const extraHotDays = Math.round(Math.max(5, dt * 12));
+      document.getElementById('sc-temp-scale').textContent =
+        `Roughly ${extraHotDays} extra extreme-heat days per year in many cities.`;
+
+      // Scene 2: Sea Level
+      const slr = o.slr || 0.21;
+      document.getElementById('sc-sea').textContent = '+' + r2(slr) + 'm';
+      document.getElementById('sc-sea-desc').textContent = slr > 0.8 ?
+        'Very high rise. Permanent flooding and relocation become likely in many low-lying regions.' :
+        slr > 0.5 ? 'High rise. Coastal flooding shifts from occasional to frequent in many major cities.' :
+          slr > 0.3 ? 'Moderate rise. Coastal roads, drains, and freshwater systems need upgrades.' :
+            'Lower rise, but adaptation is still required to handle storm surges and erosion.';
+      document.getElementById('sc-sea-fact').textContent =
+        `Every 10cm of sea level rise puts an additional 10 million people at annual flood risk globally.`;
+      const stairSteps = Math.round((slr * 100) / 17);
+      document.getElementById('sc-sea-scale').textContent =
+        `About ${stairSteps} stair steps of vertical rise at shoreline level.`;
+
+      // Scene 3: Extreme Weather
+      const wRisk = dt > 2.5 ? 'EXTREME' : dt > 2.0 ? 'VERY HIGH' : dt > 1.5 ? 'HIGH' : dt > 1.2 ? 'ELEVATED' : 'MODERATE';
+      document.getElementById('sc-weather').textContent = wRisk;
+      document.getElementById('sc-weather-desc').textContent = dt > 2 ?
+        'Disasters become far more frequent. Systems designed for rare events start failing regularly.' :
+        dt > 1.5 ? 'Heatwaves, droughts, and flood bursts happen much more often than historical norms.' :
+          'Risk is elevated, but resilient planning can still absorb most shocks.';
+      document.getElementById('sc-weather-fact').textContent =
+        'A 2°C world sees 5× as many extreme heat events as today (IPCC AR6).';
+      const stormShift = dt > 2.5 ? '4-5x' : dt > 2 ? '3-4x' : dt > 1.5 ? '2-3x' : '1.5x';
+      document.getElementById('sc-weather-scale').textContent =
+        `${stormShift} increase in severe event frequency versus historical norms.`;
+
+      // Scene 4: Ocean pH
+      const pH = o.pH || 8.05;
+      document.getElementById('sc-ph').textContent = 'pH ' + r2(pH);
+      document.getElementById('sc-ph-desc').textContent = pH < 7.95 ?
+        'Strong acidification. Corals and shell-forming species struggle to survive.' :
+        pH < 8.0 ? 'Critical zone. Reef loss and fishery disruption become likely across many regions.' :
+          pH < 8.1 ? 'Noticeable acidification. Sensitive marine habitats decline without protection.' :
+            'Milder acidification. Ecosystems still need protection, but recovery is more possible.';
+      document.getElementById('sc-ph-fact').textContent =
+        `Oceans have already absorbed 30% of human CO₂ emissions and 90% of excess heat. Current pH: ~8.05 (down from 8.20 in 1800).`;
+      const acidityPct = Math.round(Math.max(0, (Math.pow(10, 8.2 - pH) - 1) * 100));
+      document.getElementById('sc-ph-scale').textContent =
+        `~${acidityPct}% more acidic than pre-industrial ocean chemistry.`;
+
+      // Scene 5: Ecosystems
+      const ecoStatus = dt > 2.5 ? 'COLLAPSE' : dt > 2.0 ? 'CRITICAL' : dt > 1.5 ? 'AT RISK' : 'STRESSED';
+      document.getElementById('sc-eco').textContent = ecoStatus;
+      document.getElementById('sc-eco-desc').textContent = dt > 2.0 ?
+        `At +${dt.toFixed(2)}°C, ecosystem loss can cascade: forest stress, species decline, and feedback warming reinforce each other.` :
+        dt > 1.5 ? `Ecosystems are under visible stress. Reef bleaching and habitat shifts become widespread.` :
+          `Stress is present but more manageable with restoration and strong conservation policy.`;
+      document.getElementById('sc-eco-fact').textContent =
+        `The Amazon currently stores ~150Bn tonnes of carbon. Crossing 20-25% deforestation triggers savannification, releasing it all.`;
+      const speciesRisk = dt > 2.5 ? 55 : dt > 2 ? 40 : dt > 1.5 ? 25 : 12;
+      document.getElementById('sc-eco-scale').textContent =
+        `Up to ${speciesRisk}% of assessed species facing elevated extinction risk.`;
+
+      // Scene 6: Verdict
+      let verdict, vsub, vdesc;
+      if (dt < 1.5) { verdict = 'SAFE ZONE'; vsub = 'Scenario achieves 1.5°C target'; vdesc = 'This combination of choices keeps warming within the Paris Agreement threshold. Unprecedented global cooperation at this scale would prevent the worst climate impacts. Continue these policies and invest in carbon drawdown.'; }
+      else if (dt < 2.0) { verdict = 'DANGER ZONE'; vsub = 'Exceeds 1.5°C, approaching 2°C limit'; vdesc = 'Serious climate impacts are locked in, but catastrophic tipping points can still be avoided. Urgent action to cut fossil fuels, restore forests, and accelerate renewables could still bring warming back under 2°C by 2100.'; }
+      else if (dt < 2.5) { verdict = 'CRISIS'; vsub = 'Beyond 2°C Paris limit'; vdesc = 'Multiple tipping points become likely. Adaptation costs run into the hundreds of trillions. Immediate emergency-scale decarbonization is the only viable response to avoid cascading system failures.'; }
+      else { verdict = 'EMERGENCY'; vsub = 'Runaway warming scenario'; vdesc = 'At this level, self-reinforcing feedback loops — methane from permafrost, Amazon collapse, ice-albedo — may take over from human emissions. Only radical, immediate transformation across all sectors offers any chance of stabilization.'; }
+      document.getElementById('sc-verdict').textContent = verdict;
+      document.getElementById('sc-verdict-sub').textContent = vsub;
+      document.getElementById('sc-verdict-desc').textContent = vdesc;
+
+      document.getElementById('impacts-page').classList.add('open');
+      document.body.style.overflow = 'hidden';
+      setupSceneProgress();
+      // update minimal visuals to reflect current outputs
+      if (typeof updateVisuals === 'function') updateVisuals(o);
+    }
+
+    function closeImpacts() {
+      document.getElementById('impacts-page').classList.remove('open');
+      document.body.style.overflow = '';
+    }
+
+    function setupSceneProgress() {
+      const page = document.getElementById('impacts-page');
+      const scenes = page.querySelectorAll('.impact-scene');
+      const sceneShapes = page.querySelectorAll('.scene-bg-shape');
+      const prog = document.getElementById('scene-progress');
+      prog.innerHTML = '';
+      scenes.forEach((_, i) => {
+        const dot = document.createElement('div');
+        dot.className = 'progress-dot' + (i === 0 ? ' active' : '');
+        dot.onclick = () => { scenes[i].scrollIntoView({ behavior: 'smooth' }) };
+        prog.appendChild(dot);
+      });
+
+      page.onscroll = () => {
+        const scrollTop = page.scrollTop;
+        const winH = window.innerHeight;
+        const idx = Math.round(scrollTop / winH);
+        const progress = scrollTop / winH;
+        prog.querySelectorAll('.progress-dot').forEach((d, i) => {
+          d.classList.toggle('active', i === idx);
+        });
+        sceneShapes.forEach((shape, i) => {
+          const offset = (progress - i) * 8;
+          shape.style.transform = `translate3d(0,${offset.toFixed(2)}px,0)`;
+        });
+        // Hide scroll hint after first scroll
+        if (scrollTop > 100) document.getElementById('scroll-hint').style.opacity = '0';
+      };
+    }
+
+    // Update minimal impact visuals (temperature, sea level, weather, pH, ecosystems)
+    function updateVisuals(o) {
+      if (!o) return;
+      const dt = o.dT || 1.55;
+      // thermometer: map 0-4°C to 0-100%
+      const tPct = Math.max(0, Math.min(1, dt / 4));
+      const tf = document.getElementById('viz-temp-fill');
+      if (tf) tf.style.height = (tPct * 100) + '%';
+      const tempMeter = document.getElementById('viz-temp-meter');
+      if (tempMeter) tempMeter.style.width = (Math.min(100, tPct * 100)) + '%';
+
+      // sea wave: map 0-1m to translateY (lower translateY -> higher wave)
+      const slr = o.slr || 0.21; const sPct = Math.max(0, Math.min(1, slr / 1.0));
+      const wave = document.getElementById('viz-sea-wave');
+      if (wave) wave.style.transform = 'translateY(' + (40 - sPct * 60) + '%)';
+      const seaMeter = document.getElementById('viz-sea-meter');
+      if (seaMeter) seaMeter.style.width = (Math.min(100, sPct * 100)) + '%';
+
+      // weather bars: clearer split of heat/rain/wind intensity
+      const heatBar = document.getElementById('viz-weather-heat');
+      const rainBar = document.getElementById('viz-weather-rain');
+      const windBar = document.getElementById('viz-weather-wind');
+      const basePct = Math.max(12, Math.min(100, (dt / 2.8) * 100));
+      if (heatBar) {
+        heatBar.style.height = Math.min(100, basePct + 10) + '%';
+        heatBar.style.background = dt > 2 ? 'rgba(255,186,118,0.9)' : 'rgba(255,255,255,0.25)';
+      }
+      if (rainBar) {
+        rainBar.style.height = Math.min(100, basePct + 18) + '%';
+        rainBar.style.background = dt > 1.7 ? 'rgba(167,217,255,0.9)' : 'rgba(255,255,255,0.25)';
+      }
+      if (windBar) {
+        windBar.style.height = Math.min(100, basePct + 4) + '%';
+        windBar.style.background = dt > 2.2 ? 'rgba(255,227,184,0.9)' : 'rgba(255,255,255,0.25)';
+      }
+      const weatherMeter = document.getElementById('viz-weather-meter');
+      if (weatherMeter) {
+        const weatherPct = Math.min(100, Math.max(8, (dt / 2.8) * 100));
+        weatherMeter.style.width = weatherPct.toFixed(0) + '%';
+      }
+
+      // pH bubble: scale larger as acidity increases (lower pH)
+      const pH = o.pH || 8.05; const phScale = Math.max(0, Math.min(1, (8.2 - pH) / 0.4));
+      const bubble = document.getElementById('viz-ph-bubble');
+      if (bubble) bubble.style.transform = 'scale(' + (0.9 + phScale * 1.2) + ')';
+      const phMeter = document.getElementById('viz-ph-meter');
+      if (phMeter) phMeter.style.width = (Math.min(100, phScale * 100)) + '%';
+
+      // ecosystems: fade trees with warming
+      const trees = document.getElementById('viz-trees');
+      if (trees) trees.style.opacity = (Math.max(0.25, 1 - dt / 3)).toString();
+      const ecoMeter = document.getElementById('viz-eco-meter');
+      if (ecoMeter) {
+        const ecoPct = Math.min(100, Math.max(10, (dt / 2.7) * 100));
+        ecoMeter.style.width = ecoPct.toFixed(0) + '%';
+      }
+    }
+
+    // ─── GLOBE ───
+    const COUNTRY_DATA = {
+      'AQ': { name: 'Antarctica', threat: 'Polar ice sheet losing 150+ billion tonnes/year. Ice melt accelerating at 6x the rate of 1979.', stat: 'Ice loss: 150 Gt/year', color: [0.1, 0.5, 1.0], risk: { risk: 0.95, temp: 0.95, ice: 1.0, co2: 0.0, renewable: 0.0 } },
+      'GL': { name: 'Greenland', threat: 'Ice sheet contributing 1mm/yr to sea level rise. Arctic warming 3× faster than global average.', stat: 'Sea rise contribution: 1mm/year', color: [0.2, 0.6, 1.0], risk: { risk: 0.9, temp: 0.95, ice: 0.95, co2: 0.1, renewable: 0.6 } },
+      'BD': { name: 'Bangladesh', threat: 'World\'s most flood-vulnerable nation. 17% of land could be submerged by 2050.', stat: '17% land at flood risk', color: [1.0, 0.3, 0.1], risk: { risk: 0.98, temp: 0.85, ice: 0.2, co2: 0.15, renewable: 0.3 } },
+      'PH': { name: 'Philippines', threat: 'Faces 20+ typhoons per year, growing stronger due to warming oceans.', stat: 'Typhoon intensity up ~20%', color: [1.0, 0.5, 0.1], risk: { risk: 0.88, temp: 0.8, ice: 0.0, co2: 0.2, renewable: 0.45 } },
+      'IN': { name: 'India', threat: 'Extreme heat events threaten 480M people. Monsoon unpredictability increasing food insecurity.', stat: '+3.5°C projected by 2100', color: [1.0, 0.55, 0.0], risk: { risk: 0.82, temp: 0.88, ice: 0.0, co2: 0.45, renewable: 0.55 } },
+      'ET': { name: 'Ethiopia', threat: 'Recurring droughts affect 18M people. Rainfall declining 20% since 1970.', stat: 'Rainfall down 20% since 1970', color: [0.9, 0.4, 0.0], risk: { risk: 0.85, temp: 0.9, ice: 0.0, co2: 0.05, renewable: 0.4 } },
+      'MV': { name: 'Maldives', threat: 'Average height 1.2m above sea level. Could be uninhabitable by 2100.', stat: 'Average elevation: 1.2m', color: [1.0, 0.2, 0.0], risk: { risk: 0.96, temp: 0.7, ice: 0.5, co2: 0.1, renewable: 0.7 } },
+      'AU': { name: 'Australia', threat: 'Great Barrier Reef 50% bleached. Mega-fires now regular, with Black Summer burning 18.6M ha.', stat: '18.6M hectares burned in 2019-20', color: [0.9, 0.5, 0.1], risk: { risk: 0.72, temp: 0.75, ice: 0.0, co2: 0.85, renewable: 0.5 } },
+      'BR': { name: 'Brazil', threat: 'Amazon deforestation at 10,000+ km²/yr. Savannification risk threatens global carbon sink.', stat: '10,400 km² forest lost/year', color: [0.8, 0.4, 0.0], risk: { risk: 0.7, temp: 0.6, ice: 0.0, co2: 0.55, renewable: 0.8 } },
+      'CN': { name: 'China', threat: 'Largest total emitter globally. Rapid coal transition underway — world\'s biggest renewable capacity.', stat: 'Solar capacity: 4.6x world average pace', color: [0.7, 0.3, 0.1], risk: { risk: 0.65, temp: 0.7, ice: 0.2, co2: 0.95, renewable: 0.7 } },
+      'US': { name: 'United States', threat: '2nd largest emitter. Western megadroughts and Gulf Coast floods intensifying.', stat: 'Weather damage: $1T since 2010', color: [0.8, 0.35, 0.05], risk: { risk: 0.6, temp: 0.65, ice: 0.1, co2: 0.9, renewable: 0.6 } },
+      'DE': { name: 'Germany', threat: '2021 Rhine valley floods killed 184 people. Transitioning from coal — 46% renewable in 2023.', stat: 'Renewables reached 46% in 2023', color: [0.3, 0.7, 0.3], risk: { risk: 0.35, temp: 0.4, ice: 0.0, co2: 0.55, renewable: 0.8 } },
+      'NO': { name: 'Norway', threat: 'Arctic coastline eroding rapidly. Leader in EVs & offshore wind, but still major oil exporter.', stat: 'EV market share: 80%', color: [0.3, 0.8, 0.5], risk: { risk: 0.3, temp: 0.5, ice: 0.4, co2: 0.4, renewable: 0.95 } },
+      'IS': { name: 'Iceland', threat: 'Glaciers retreating 40m/year. Geothermal heat driving near-100% renewable electricity.', stat: 'Glaciers retreating ~40m/year', color: [0.2, 0.7, 0.9], risk: { risk: 0.25, temp: 0.55, ice: 0.7, co2: 0.1, renewable: 0.99 } },
+      'RU': { name: 'Russia', threat: 'Permafrost thaw releasing methane — stored 1.5 trillion tonnes carbon. Siberian fires escalating.', stat: 'Permafrost carbon at risk: 1.5T tonnes', color: [0.6, 0.2, 0.0], risk: { risk: 0.6, temp: 0.7, ice: 0.6, co2: 0.75, renewable: 0.2 } },
+      'CG': { name: 'Congo Basin', threat: 'World\'s 2nd largest rainforest absorbs 1.5Gt CO₂/yr. Deforestation accelerating.', stat: 'Carbon sink: 1.5 Gt CO₂/year', color: [0.2, 0.7, 0.2], risk: { risk: 0.6, temp: 0.65, ice: 0.0, co2: 0.2, renewable: 0.5 } },
+      'PK': { name: 'Pakistan', threat: '2022 floods submerged 1/3 of the country. 7,000 glaciers melting in Karakoram.', stat: 'Flooded area in 2022: one-third of country', color: [0.95, 0.45, 0.05], risk: { risk: 0.9, temp: 0.88, ice: 0.5, co2: 0.25, renewable: 0.35 } },
+      'KE': { name: 'Kenya', threat: 'Lake Turkana shrinking, disrupting 300,000 people. Rainfall patterns becoming unpredictable.', stat: 'Lakes shrinking by ~30%', color: [0.85, 0.4, 0.0], risk: { risk: 0.78, temp: 0.82, ice: 0.0, co2: 0.08, renewable: 0.7 } },
+      'NP': { name: 'Nepal', threat: 'Himalayan glaciers retreating 30-60m/year, threatening water supply for 200M downstream.', stat: 'Glacier retreat: ~45m/year average', color: [0.8, 0.4, 0.1], risk: { risk: 0.88, temp: 0.9, ice: 0.85, co2: 0.1, renewable: 0.6 } },
+    };
+
+    const DEFAULT_COUNTRY = { name: '', threat: '', stat: '', risk: { risk: 0.4, temp: 0.4, ice: 0.1, co2: 0.4, renewable: 0.5 } };
+    const COUNTRY_COORDS = {
+      AQ: { lat: -82, lng: 0 }, GL: { lat: 72, lng: -40 }, BD: { lat: 23.7, lng: 90.3 }, PH: { lat: 13, lng: 122 },
+      IN: { lat: 22.5, lng: 79 }, ET: { lat: 9, lng: 40 }, MV: { lat: 3.2, lng: 73.2 }, AU: { lat: -25, lng: 133 },
+      BR: { lat: -10, lng: -55 }, CN: { lat: 35, lng: 103 }, US: { lat: 39, lng: -98 }, DE: { lat: 51, lng: 10 },
+      NO: { lat: 62, lng: 10 }, IS: { lat: 65, lng: -19 }, RU: { lat: 61, lng: 90 }, CG: { lat: -0.2, lng: 15.8 },
+      PK: { lat: 30, lng: 69 }, KE: { lat: 0.2, lng: 37.9 }, NP: { lat: 28.3, lng: 84.1 }
+    };
+    let globeInstance = null;
+    let currentGlobeMetric = 'risk';
+    let globeCodeMap = null;
+    let atlasStatus = 'idle';
+    let atlasFailureReason = '';
+    let atlasDependencySource = { globe: 'inline', topojson: 'inline', renderer: 'default', webgl: 'unchecked' };
+    let atlasCanvasRedraw = null;
+
+    function atlasErrorText(err) {
+      if (!err) return 'unknown error';
+      if (typeof err === 'string') return err;
+      if (err.message) return err.message;
+      try { return String(err); } catch (_) { return 'unknown error'; }
+    }
+
+    function loadScriptWithFallback(globalName, urls) {
+      if (window[globalName]) return Promise.resolve('already-loaded');
+      const candidates = (urls || []).filter(Boolean);
+      let i = 0;
+      return new Promise((resolve, reject) => {
+        const tryNext = () => {
+          if (window[globalName]) {
+            resolve('already-loaded');
+            return;
+          }
+          if (i >= candidates.length) {
+            reject(new Error(globalName + ' unavailable'));
+            return;
+          }
+          const src = candidates[i++];
+          const existing = document.querySelector(`script[data-atlas-src="${src}"]`) || document.querySelector(`script[src="${src}"]`);
+          if (existing) {
+            setTimeout(() => {
+              if (window[globalName]) resolve(src);
+              else tryNext();
+            }, 120);
+            return;
+          }
+
+          const script = document.createElement('script');
+          script.src = src;
+          script.async = true;
+          script.defer = true;
+          script.setAttribute('data-atlas-src', src);
+          script.onload = () => {
+            if (window[globalName]) resolve(src);
+            else tryNext();
+          };
+          script.onerror = () => tryNext();
+          document.head.appendChild(script);
+        };
+        tryNext();
+      });
+    }
+
+    function ensureAtlasDependencies() {
+      const globeUrls = [
+        './globe.gl.min.js',
+        'https://unpkg.com/globe.gl@2.27.2/dist/globe.gl.min.js',
+        'https://cdn.jsdelivr.net/npm/globe.gl@2.27.2/dist/globe.gl.min.js'
+      ];
+      const topoUrls = [
+        './topojson-client.min.js',
+        'https://cdn.jsdelivr.net/npm/topojson-client@3/dist/topojson-client.min.js',
+        'https://unpkg.com/topojson-client@3/dist/topojson-client.min.js'
+      ];
+
+      return loadScriptWithFallback('Globe', globeUrls)
+        .then(src => {
+          atlasDependencySource.globe = src;
+          return loadScriptWithFallback('topojson', topoUrls)
+            .then(topoSrc => {
+              atlasDependencySource.topojson = topoSrc;
+            })
+            .catch(() => {
+              atlasDependencySource.topojson = 'missing';
+            });
+        });
+    }
+
+    function detectWebGLContext() {
+      try {
+        const canvas = document.createElement('canvas');
+        const contextNames = ['webgl2', 'webgl', 'experimental-webgl'];
+        for (let i = 0; i < contextNames.length; i++) {
+          const name = contextNames[i];
+          const gl = canvas.getContext(name, {
+            antialias: false,
+            alpha: true,
+            depth: true,
+            stencil: false,
+            powerPreference: 'low-power',
+            failIfMajorPerformanceCaveat: false
+          });
+          if (gl) {
+            try {
+              const lose = gl.getExtension && gl.getExtension('WEBGL_lose_context');
+              if (lose && lose.loseContext) lose.loseContext();
+            } catch (_) { }
+            return { ok: true, mode: name };
+          }
+        }
+        return { ok: false, mode: 'none' };
+      } catch (err) {
+        return { ok: false, mode: 'error:' + atlasErrorText(err) };
+      }
+    }
+
+    function createGlobeInstance(container, applyLayers) {
+      const rendererConfigs = [
+        {
+          antialias: false,
+          alpha: true,
+          precision: 'lowp',
+          powerPreference: 'low-power',
+          failIfMajorPerformanceCaveat: false,
+          depth: true,
+          stencil: false,
+          preserveDrawingBuffer: false,
+          logarithmicDepthBuffer: false
+        },
+        {
+          antialias: false,
+          alpha: true,
+          powerPreference: 'default',
+          depth: true,
+          stencil: false,
+          preserveDrawingBuffer: false
+        },
+        {
+          antialias: false,
+          alpha: true
+        },
+        {}
+      ];
+
+      const errors = [];
+      for (let i = 0; i < rendererConfigs.length; i++) {
+        const cfg = rendererConfigs[i];
+        let candidate = null;
+        try {
+          Array.from(container.children).forEach(child => {
+            if (child.id !== 'globe-tooltip') child.remove();
+          });
+
+          const factory = Globe({ waitForGlobeReady: true, rendererConfig: cfg });
+          candidate = factory(container)
+            .backgroundColor('rgba(0,0,0,0)')
+            .showGlobe(true)
+            .showAtmosphere(true)
+            .atmosphereColor('rgba(143,192,220,0.2)')
+            .atmosphereAltitude(0.05);
+
+          applyLayers(candidate);
+          atlasDependencySource.renderer = 'cfg-' + i;
+          return candidate;
+        } catch (err) {
+          errors.push('cfg-' + i + ': ' + atlasErrorText(err));
+          if (candidate && typeof candidate._destructor === 'function') {
+            try { candidate._destructor(); } catch (_) { }
+          }
+        }
+      }
+      throw new Error('WebGL init failed across all renderer configs. ' + errors.join(' | '));
+    }
+
+    function getScenarioAdjustedRisk(code, metric) {
+      const d = COUNTRY_DATA[code] || DEFAULT_COUNTRY;
+      const base = d.risk[metric] !== undefined ? d.risk[metric] : 0.4;
+      const s = lastOut && lastOut.dT ? lastOut : { ...compute(BASELINE_SCENARIO.co2, BASELINE_SCENARIO.ch4, BASELINE_SCENARIO.n2o, BASELINE_SCENARIO.ren, BASELINE_SCENARIO.waste, BASELINE_SCENARIO.def), ...BASELINE_SCENARIO };
+
+      const tempPressure = clamp((s.dT - 1.55) / 1.2, -0.45, 1.0);
+      const seaPressure = clamp((s.slr - 0.21) / 0.5, -0.4, 1.0);
+      const co2Pressure = clamp((s.co2 - 420) / 180, -0.8, 1.0);
+      const renewableLift = clamp((s.ren - 20) / 70, -0.5, 1.0);
+
+      if (metric === 'co2') return clamp(base + co2Pressure * 0.35, 0, 1);
+      if (metric === 'renewable') return clamp(base + renewableLift * 0.35, 0, 1);
+      if (metric === 'ice') return clamp(base + (tempPressure * 0.26 + seaPressure * 0.24), 0, 1);
+      if (metric === 'temp') return clamp(base + tempPressure * 0.32, 0, 1);
+      return clamp(base + (tempPressure * 0.22 + seaPressure * 0.2 + co2Pressure * 0.12), 0, 1);
+    }
+
+    function updateGlobeScenarioCards(o) {
+      if (!o) return;
+      const dt = o.dT || 1.55;
+      const slr = o.slr || 0.21;
+      const co2 = o.co2 || BASELINE_SCENARIO.co2;
+      const riskLabel = dt > 2.5 ? 'High impact scenario' : dt > 2 ? 'Elevated impact scenario' : dt > 1.5 ? 'Transition scenario' : 'Lower impact scenario';
+
+      const gsLeast = document.getElementById('gs-least');
+      const gsLeastSub = document.getElementById('gs-least-sub');
+      const gsAvg = document.getElementById('gs-avg');
+      const gsAvgSub = document.getElementById('gs-avg-sub');
+      if (gsLeast) gsLeast.textContent = '+' + dt.toFixed(2) + '°C';
+      if (gsLeastSub) gsLeastSub.textContent = riskLabel;
+      if (gsAvg) gsAvg.textContent = '+' + slr.toFixed(2) + ' m';
+      if (gsAvgSub) gsAvgSub.textContent = 'CO₂ now ' + Math.round(co2) + ' ppm in this scenario';
+    }
+
+    function refreshGlobeRendering() {
+      if (!globeInstance) {
+        if (atlasCanvasRedraw) atlasCanvasRedraw();
+        return;
+      }
+      if (globeInstance.polygonAltitude) {
+        globeInstance.polygonAltitude(d => {
+          const code = globeCodeMap ? (globeCodeMap[d.id] || (typeof d.id === 'string' ? d.id : undefined)) : undefined;
+          return 0.0005 + getScenarioAdjustedRisk(code, currentGlobeMetric) * 0.004;
+        });
+      }
+      if (globeInstance.polygonCapColor) {
+        globeInstance.polygonCapColor(d => {
+          const code = globeCodeMap ? (globeCodeMap[d.id] || (typeof d.id === 'string' ? d.id : undefined)) : undefined;
+          const [r, g, b] = getCountryColor(code, currentGlobeMetric);
+          const alpha = COUNTRY_DATA[code] ? 0.9 : 0.42;
+          return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha})`;
+        });
+      }
+      if (globeInstance.pointColor) {
+        globeInstance.pointColor(d => {
+          const [r, g, b] = getCountryColor(d.code, currentGlobeMetric);
+          return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},0.92)`;
+        });
+      }
+      if (globeInstance.pointAltitude) {
+        globeInstance.pointAltitude(d => 0.01 + getScenarioAdjustedRisk(d.code, currentGlobeMetric) * 0.02);
+      }
+      if (globeInstance.pointRadius) {
+        globeInstance.pointRadius(d => 0.18 + getScenarioAdjustedRisk(d.code, currentGlobeMetric) * 0.22);
+      }
+      if (atlasCanvasRedraw) atlasCanvasRedraw();
+    }
+
+    function updateAtlasFromScenario(out) {
+      updateGlobeScenarioCards(out);
+      refreshGlobeRendering();
+    }
+
+    function getCountryColor(code, metric) {
+      const v = getScenarioAdjustedRisk(code, metric);
+      if (metric === 'renewable') {
+        // Theme-matched green/earth ramp for renewables
+        const g = Math.round(112 + v * 78);
+        const r = Math.round(92 + (1 - v) * 52);
+        const b = Math.round(76 + (1 - v) * 44);
+        return [r / 255, g / 255, b / 255];
+      }
+      // Theme-matched warm ramp: earth -> amber -> ember
+      const r = Math.min(1, 0.48 + v * 0.32);
+      const g = Math.max(0, 0.42 - v * 0.18);
+      const b = Math.max(0, 0.30 - v * 0.18);
+      return [r, g, b];
+    }
+
+    function getCountryDisplayData(code, feature) {
+      const known = COUNTRY_DATA[code];
+      if (known) return known;
+      const props = feature && feature.properties ? feature.properties : {};
+      const countryName = props.NAME || props.name || props.ADMIN || props.name_en || 'Country';
+      const risk = getScenarioAdjustedRisk(code, currentGlobeMetric);
+      const level = risk > 0.75 ? 'High' : risk > 0.45 ? 'Moderate' : 'Lower';
+      const threat = risk > 0.75
+        ? 'Warming-driven extremes are intensifying, with elevated heat, flood and infrastructure stress risks.'
+        : risk > 0.45
+          ? 'Climate volatility is increasing, with stronger weather extremes and adaptation pressure building.'
+          : 'Climate pressure is currently lower, but rising baseline risk still requires resilience planning.';
+      return {
+        name: countryName,
+        threat,
+        stat: level + ' climate pressure',
+        risk: { risk, temp: risk, ice: risk, co2: risk, renewable: 1 - risk }
+      };
+    }
+
+    function initGlobe() {
+      const container = document.getElementById('globe-container');
+      if (!container) return;
+      atlasStatus = 'initializing';
+      atlasFailureReason = '';
+      try {
+        atlasCanvasRedraw = null;
+        if (typeof Globe === 'undefined') {
+          renderAtlasFallback('Globe library did not load');
+          return;
+        }
+
+        const webglCheck = detectWebGLContext();
+        atlasDependencySource.webgl = webglCheck.mode;
+        if (!webglCheck.ok) {
+          renderAtlasFallback('WebGL is unavailable in this runtime (' + webglCheck.mode + ')');
+          return;
+        }
+
+        if (globeInstance && typeof globeInstance._destructor === 'function') {
+          try { globeInstance._destructor(); } catch (_) { }
+        }
+        globeInstance = null;
+        Array.from(container.children).forEach(child => {
+          if (child.id !== 'globe-tooltip') child.remove();
+        });
+
+        const tooltip = document.getElementById('globe-tooltip');
+        const gtName = document.getElementById('gt-name');
+        const gtThreat = document.getElementById('gt-threat');
+        const gtStat = document.getElementById('gt-stat');
+        if (!tooltip || !gtName || !gtThreat || !gtStat) {
+          renderAtlasFallback('Atlas tooltip elements missing');
+          return;
+        }
+
+        const loadCountries = () => {
+          if (typeof topojson !== 'undefined') {
+            const parseWorld = (world) => {
+              if (!world || !world.objects || !world.objects.countries) {
+                throw new Error('invalid-world-atlas');
+              }
+              return topojson.feature(world, world.objects.countries).features;
+            };
+            const tryWorldAtlasFetch = (url) =>
+              fetch(url)
+                .then(r => {
+                  if (!r.ok) throw new Error('fetch-failed');
+                  return r.json();
+                })
+                .then(parseWorld);
+            const tryWorldAtlasXhr = (url) =>
+              new Promise((resolve, reject) => {
+                const xhr = new XMLHttpRequest();
+                xhr.open('GET', url, true);
+                xhr.onreadystatechange = () => {
+                  if (xhr.readyState !== 4) return;
+                  if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.responseText)) {
+                    try {
+                      resolve(parseWorld(JSON.parse(xhr.responseText)));
+                    } catch (err) {
+                      reject(err);
+                    }
+                  } else {
+                    reject(new Error('xhr-failed'));
+                  }
+                };
+                xhr.onerror = () => reject(new Error('xhr-failed'));
+                xhr.send();
+              });
+
+            return tryWorldAtlasFetch('./countries-110m.json')
+              .catch(() => tryWorldAtlasXhr('./countries-110m.json'))
+              .catch(() => tryWorldAtlasFetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json'))
+              .catch(() => tryWorldAtlasXhr('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json'));
+          }
+          return Promise.reject(new Error('topojson-missing'));
+        };
+
+        loadCountries()
+          .then(features => {
+            if (!features || !features.length) throw new Error('no-features');
+            globeCodeMap = buildCodeMap();
+            const normalizedFeatures = features.map(f => {
+              if (f.id == null && f.properties && f.properties.ISO_A2) {
+                f.id = f.properties.ISO_A2;
+              }
+              return f;
+            });
+
+            globeInstance = createGlobeInstance(container, (globe) => {
+              globe
+                .polygonsData(normalizedFeatures)
+                .polygonAltitude(d => {
+                  const code = globeCodeMap[d.id] || (typeof d.id === 'string' ? d.id : undefined);
+                  return 0.0005 + getScenarioAdjustedRisk(code, currentGlobeMetric) * 0.004;
+                })
+                .polygonCapColor(d => {
+                  const code = globeCodeMap[d.id] || (typeof d.id === 'string' ? d.id : undefined);
+                  const [r, g, b] = getCountryColor(code, currentGlobeMetric);
+                  const dat = COUNTRY_DATA[code];
+                  const alpha = dat ? 0.9 : 0.42;
+                  return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha})`;
+                })
+                .polygonSideColor(() => 'rgba(0,0,0,0)')
+                .polygonStrokeColor(() => 'rgba(255,255,255,0.16)')
+                .polygonLabel(d => {
+                  const code = globeCodeMap[d.id] || (typeof d.id === 'string' ? d.id : undefined);
+                  const dat = getCountryDisplayData(code, d);
+                  return `<div style="font:700 0.9rem Inter,sans-serif;color:#f5f0e8">${dat.name}</div><div style="font-size:0.72rem;color:rgba(245,240,232,0.7);margin-top:4px">${dat.threat.slice(0, 95)}...</div><div style="color:#c94c1e;font-size:0.72rem;font-weight:600;margin-top:3px">${dat.stat}</div>`;
+                })
+                .onPolygonHover((d) => {
+                  if (!d) {
+                    tooltip.style.opacity = '0';
+                    document.getElementById('gs-most').textContent = 'Global Atlas';
+                    document.getElementById('gs-most-sub').textContent = 'Rotate and hover to explore';
+                    return;
+                  }
+                  const code = globeCodeMap[d.id] || (typeof d.id === 'string' ? d.id : undefined);
+                  const dat = getCountryDisplayData(code, d);
+                  gtName.textContent = dat.name;
+                  gtThreat.textContent = dat.threat;
+                  gtStat.textContent = dat.stat;
+                  tooltip.style.opacity = '1';
+                  document.getElementById('gs-most').textContent = dat.name;
+                  document.getElementById('gs-most-sub').textContent = dat.stat;
+                })
+                .onPolygonClick(d => {
+                  const code = globeCodeMap[d.id] || (typeof d.id === 'string' ? d.id : undefined);
+                  const dat = getCountryDisplayData(code, d);
+                  if (dat) globe.pointOfView({ lat: 12, lng: 0, altitude: 1.75 }, 700);
+                });
+            });
+
+            if (window.THREE && globeInstance.globeMaterial) {
+              const mat = globeInstance.globeMaterial();
+              if (mat) {
+                mat.color = new window.THREE.Color('#243746');
+                mat.emissive = new window.THREE.Color('#142028');
+                mat.emissiveIntensity = 0.25;
+                mat.shininess = 0.1;
+              }
+            }
+
+            // move tooltip with mouse
+            container.onmousemove = (e) => {
+              const rect = container.getBoundingClientRect();
+              let x = e.clientX - rect.left + 16;
+              let y = e.clientY - rect.top + 16;
+              if (x + 240 > rect.width) x = e.clientX - rect.left - 250;
+              if (y + 140 > rect.height) y = e.clientY - rect.top - 150;
+              tooltip.style.left = x + 'px';
+              tooltip.style.top = y + 'px';
+            };
+
+            const controls = globeInstance.controls ? globeInstance.controls() : null;
+            if (controls) {
+              controls.autoRotate = false;
+              controls.autoRotateSpeed = 0;
+              controls.enableZoom = true;
+            }
+            const renderer = globeInstance.renderer ? globeInstance.renderer() : null;
+            if (renderer && renderer.setPixelRatio) {
+              renderer.setPixelRatio(1);
+            }
+
+            // initial point of view
+            globeInstance.pointOfView({ lat: 12, lng: 0, altitude: 1.75 });
+            atlasStatus = 'mounted';
+            atlasFailureReason = '';
+            updateAtlasFromScenario(lastOut);
+          })
+          .catch(countryErr => {
+            try {
+              initGlobePointFallback(container, tooltip, gtName, gtThreat, gtStat);
+            } catch (pointErr) {
+              renderAtlasFallback('Point atlas failed: ' + atlasErrorText(pointErr) + ' (countries: ' + atlasErrorText(countryErr) + ')');
+            }
+          });
+      } catch (e) {
+        renderAtlasFallback('Atlas initialization failed: ' + atlasErrorText(e));
+      }
+    }
+
+    function initGlobePointFallback(container, tooltip, gtName, gtThreat, gtStat) {
+      if (typeof Globe === 'undefined') throw new Error('Globe missing in point fallback');
+      const points = Object.keys(COUNTRY_DATA)
+        .filter(code => COUNTRY_COORDS[code])
+        .map(code => ({ code, ...COUNTRY_COORDS[code] }));
+
+      globeInstance = createGlobeInstance(container, (globe) => {
+        globe
+          .pointsData(points)
+          .pointLat(d => d.lat)
+          .pointLng(d => d.lng)
+          .pointAltitude(d => 0.01 + getScenarioAdjustedRisk(d.code, currentGlobeMetric) * 0.02)
+          .pointRadius(d => 0.18 + getScenarioAdjustedRisk(d.code, currentGlobeMetric) * 0.22)
+          .pointColor(d => {
+            const [r, g, b] = getCountryColor(d.code, currentGlobeMetric);
+            return `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},0.92)`;
+          })
+          .pointLabel(d => {
+            const dat = COUNTRY_DATA[d.code];
+            if (!dat) return null;
+            return `<div style="font:700 0.9rem Inter,sans-serif;color:#f5f0e8">${dat.name}</div><div style="font-size:0.72rem;color:rgba(245,240,232,0.7);margin-top:4px">${dat.threat.slice(0, 80)}...</div><div style="color:#c94c1e;font-size:0.72rem;font-weight:600;margin-top:3px">${dat.stat}</div>`;
+          })
+          .onPointHover(d => {
+            if (!d) {
+              tooltip.style.opacity = '0';
+              document.getElementById('gs-most').textContent = 'Global Atlas';
+              document.getElementById('gs-most-sub').textContent = 'Rotate and hover to explore';
+              return;
+            }
+            const dat = COUNTRY_DATA[d.code];
+            if (!dat) return;
+            gtName.textContent = dat.name;
+            gtThreat.textContent = dat.threat;
+            gtStat.textContent = dat.stat;
+            tooltip.style.opacity = '1';
+            document.getElementById('gs-most').textContent = dat.name;
+            document.getElementById('gs-most-sub').textContent = dat.stat;
+          });
+      });
+
+      container.onmousemove = (e) => {
+        const rect = container.getBoundingClientRect();
+        let x = e.clientX - rect.left + 16;
+        let y = e.clientY - rect.top + 16;
+        if (x + 240 > rect.width) x = e.clientX - rect.left - 250;
+        if (y + 140 > rect.height) y = e.clientY - rect.top - 150;
+        tooltip.style.left = x + 'px';
+        tooltip.style.top = y + 'px';
+      };
+
+      if (window.THREE && globeInstance.globeMaterial) {
+        const mat = globeInstance.globeMaterial();
+        if (mat) {
+          mat.color = new window.THREE.Color('#243746');
+          mat.emissive = new window.THREE.Color('#142028');
+          mat.emissiveIntensity = 0.25;
+          mat.shininess = 0.1;
+        }
+      }
+
+      const controls = globeInstance.controls ? globeInstance.controls() : null;
+      if (controls) {
+        controls.autoRotate = false;
+        controls.autoRotateSpeed = 0;
+        controls.enableZoom = true;
+      }
+      const renderer = globeInstance.renderer ? globeInstance.renderer() : null;
+      if (renderer && renderer.setPixelRatio) {
+        renderer.setPixelRatio(1);
+      }
+      globeInstance.pointOfView({ lat: 12, lng: 0, altitude: 1.75 });
+      atlasStatus = 'mounted-point';
+      atlasFailureReason = '';
+      updateAtlasFromScenario(lastOut);
+    }
+
+    function loadAtlasFeaturesForCanvas() {
+      if (typeof topojson === 'undefined') return Promise.reject(new Error('topojson-missing'));
+      const parseWorld = (world) => {
+        if (!world || !world.objects || !world.objects.countries) throw new Error('invalid-world-atlas');
+        return topojson.feature(world, world.objects.countries).features;
+      };
+      const tryFetch = (url) =>
+        fetch(url)
+          .then(r => {
+            if (!r.ok) throw new Error('fetch-failed');
+            return r.json();
+          })
+          .then(parseWorld);
+      const tryXhr = (url) =>
+        new Promise((resolve, reject) => {
+          const xhr = new XMLHttpRequest();
+          xhr.open('GET', url, true);
+          xhr.onreadystatechange = () => {
+            if (xhr.readyState !== 4) return;
+            if ((xhr.status >= 200 && xhr.status < 300) || (xhr.status === 0 && xhr.responseText)) {
+              try { resolve(parseWorld(JSON.parse(xhr.responseText))); } catch (err) { reject(err); }
+            } else reject(new Error('xhr-failed'));
+          };
+          xhr.onerror = () => reject(new Error('xhr-failed'));
+          xhr.send();
+        });
+      return tryFetch('./countries-110m.json')
+        .catch(() => tryXhr('./countries-110m.json'))
+        .catch(() => tryFetch('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json'))
+        .catch(() => tryXhr('https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json'));
+    }
+
+    function getFeatureCodeFromAtlas(feature) {
+      if (!globeCodeMap) globeCodeMap = buildCodeMap();
+      const props = feature && feature.properties ? feature.properties : {};
+      const byId = feature && feature.id != null ? (globeCodeMap[feature.id] || globeCodeMap[String(feature.id)]) : null;
+      const byIso2 = props.ISO_A2 || props.iso_a2 || null;
+      return byId || (byIso2 && byIso2.length === 2 ? byIso2 : null);
+    }
+
+    function getFeatureCenter(feature) {
+      const geom = feature && feature.geometry;
+      if (!geom) return { lng: 0, lat: 0 };
+      const ring = geom.type === 'Polygon'
+        ? geom.coordinates[0]
+        : geom.type === 'MultiPolygon'
+          ? (geom.coordinates[0] ? geom.coordinates[0][0] : null)
+          : null;
+      if (!ring || !ring.length) return { lng: 0, lat: 0 };
+      let sumLng = 0;
+      let sumLat = 0;
+      let count = 0;
+      for (let i = 0; i < ring.length; i++) {
+        const p = ring[i];
+        if (!p || p.length < 2) continue;
+        sumLng += p[0];
+        sumLat += p[1];
+        count++;
+      }
+      if (!count) return { lng: 0, lat: 0 };
+      return { lng: sumLng / count, lat: sumLat / count };
+    }
+
+    function projectAtlasPoint(lng, lat, state) {
+      const toRad = Math.PI / 180;
+      const lambda = (lng - state.rotLng) * toRad;
+      const phi = lat * toRad;
+      const phi0 = state.rotLat * toRad;
+      const cosc = Math.sin(phi0) * Math.sin(phi) + Math.cos(phi0) * Math.cos(phi) * Math.cos(lambda);
+      if (cosc <= 0) return { visible: false, x: 0, y: 0, cosc };
+      const x = state.cx + state.radius * Math.cos(phi) * Math.sin(lambda);
+      const y = state.cy - state.radius * (Math.cos(phi0) * Math.sin(phi) - Math.sin(phi0) * Math.cos(phi) * Math.cos(lambda));
+      return { visible: true, x, y, cosc };
+    }
+
+    function buildAtlasFeaturePath(feature, state) {
+      if (typeof Path2D === 'undefined') return null;
+      const geom = feature && feature.geometry;
+      if (!geom) return null;
+      const polys = geom.type === 'Polygon'
+        ? [geom.coordinates]
+        : geom.type === 'MultiPolygon'
+          ? geom.coordinates
+          : [];
+      if (!polys.length) return null;
+
+      const path = new Path2D();
+      let hasAny = false;
+      const maxJump = Math.max(8, state.radius * 0.28);
+      const appendRing = (ring) => {
+        let open = false;
+        let lastX = 0;
+        let lastY = 0;
+        for (let i = 0; i < ring.length; i++) {
+          const c = ring[i];
+          if (!c || c.length < 2) continue;
+          const p = projectAtlasPoint(c[0], c[1], state);
+          if (!p.visible) {
+            if (open) {
+              path.closePath();
+              open = false;
+            }
+            continue;
+          }
+          if (!open) {
+            path.moveTo(p.x, p.y);
+            open = true;
+            hasAny = true;
+            lastX = p.x;
+            lastY = p.y;
+          } else {
+            const dx = p.x - lastX;
+            const dy = p.y - lastY;
+            // Prevent diagonal bridging artifacts near horizon/dateline.
+            if (Math.hypot(dx, dy) > maxJump) {
+              path.closePath();
+              path.moveTo(p.x, p.y);
+            } else {
+              path.lineTo(p.x, p.y);
+            }
+            lastX = p.x;
+            lastY = p.y;
+          }
+        }
+        if (open) path.closePath();
+      };
+
+      for (let p = 0; p < polys.length; p++) {
+        const rings = polys[p];
+        for (let r = 0; r < rings.length; r++) appendRing(rings[r]);
+      }
+      return hasAny ? path : null;
+    }
+
+    function drawCanvasAtlas(state) {
+      const ctx = state.ctx;
+      if (!ctx) return;
+      const w = state.width;
+      const h = state.height;
+      state.cx = w / 2;
+      state.cy = h / 2;
+      state.radius = Math.min(w, h) * 0.485;
+
+      ctx.clearRect(0, 0, w, h);
+
+      const ocean = ctx.createRadialGradient(
+        state.cx - state.radius * 0.35,
+        state.cy - state.radius * 0.38,
+        state.radius * 0.12,
+        state.cx,
+        state.cy,
+        state.radius * 1.06
+      );
+      ocean.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+      ocean.addColorStop(0.46, 'rgba(245, 240, 232, 0.98)');
+      ocean.addColorStop(1, 'rgba(222, 211, 195, 0.99)');
+
+      ctx.beginPath();
+      ctx.arc(state.cx, state.cy, state.radius, 0, Math.PI * 2);
+      ctx.fillStyle = ocean;
+      ctx.fill();
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(state.cx, state.cy, state.radius, 0, Math.PI * 2);
+      ctx.clip();
+
+      state.drawnPaths = [];
+      const renderRows = [];
+      for (let i = 0; i < state.features.length; i++) {
+        const f = state.features[i];
+        const center = f.__center;
+        const centerProj = projectAtlasPoint(center.lng, center.lat, state);
+        // Avoid far-side polygon bleed at sharp angles.
+        if (!centerProj.visible || centerProj.cosc <= 0.02) continue;
+        const path = buildAtlasFeaturePath(f, state);
+        if (!path) continue;
+        renderRows.push({ feature: f, path, depth: centerProj.cosc });
+      }
+      // Draw back-to-front so foreground countries stay on top cleanly.
+      renderRows.sort((a, b) => a.depth - b.depth);
+
+      for (let i = 0; i < renderRows.length; i++) {
+        const row = renderRows[i];
+        const f = row.feature;
+        const path = row.path;
+        const code = f.__code;
+        const dat = getCountryDisplayData(code, f);
+        const [r, g, b] = getCountryColor(code, currentGlobeMetric);
+        const isHover = state.hover && state.hover.feature === f;
+        const alpha = isHover ? 0.94 : (COUNTRY_DATA[code] ? 0.82 : 0.52);
+
+        ctx.fillStyle = `rgba(${Math.round(r * 255)},${Math.round(g * 255)},${Math.round(b * 255)},${alpha})`;
+        ctx.strokeStyle = isHover ? 'rgba(255,250,243,0.62)' : 'rgba(162,130,96,0.18)';
+        ctx.lineWidth = isHover ? 1.4 : 0.5;
+        ctx.fill(path);
+        if (isHover) ctx.stroke(path);
+        state.drawnPaths.push({ path, feature: f, data: dat });
+      }
+
+      const shade = ctx.createRadialGradient(
+        state.cx + state.radius * 0.32,
+        state.cy + state.radius * 0.42,
+        state.radius * 0.16,
+        state.cx + state.radius * 0.34,
+        state.cy + state.radius * 0.45,
+        state.radius * 1.1
+      );
+      shade.addColorStop(0, 'rgba(0,0,0,0)');
+      shade.addColorStop(1, 'rgba(86, 64, 40, 0.16)');
+      ctx.fillStyle = shade;
+      ctx.fillRect(0, 0, w, h);
+      ctx.restore();
+
+      ctx.beginPath();
+      ctx.arc(state.cx, state.cy, state.radius, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(156, 123, 85, 0.34)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    function renderDotAtlasFallback(sphere, tooltip, gtName, gtThreat, gtStat) {
+      atlasCanvasRedraw = null;
+      sphere.classList.remove('atlas-canvas-active');
+      sphere.innerHTML = '';
+      Object.keys(COUNTRY_DATA).forEach(code => {
+        const coord = COUNTRY_COORDS[code];
+        const dat = COUNTRY_DATA[code];
+        if (!coord || !dat) return;
+        const x = ((coord.lng + 180) / 360) * 100;
+        const y = ((90 - coord.lat) / 180) * 100;
+        if (x < 2 || x > 98 || y < 2 || y > 98) return;
+
+        const dot = document.createElement('div');
+        dot.className = 'atlas-local-point';
+        dot.style.left = x.toFixed(2) + '%';
+        dot.style.top = y.toFixed(2) + '%';
+        dot.onmouseenter = () => {
+          if (!tooltip || !gtName || !gtThreat || !gtStat) return;
+          gtName.textContent = dat.name;
+          gtThreat.textContent = dat.threat;
+          gtStat.textContent = dat.stat;
+          tooltip.style.opacity = '1';
+          document.getElementById('gs-most').textContent = dat.name;
+          document.getElementById('gs-most-sub').textContent = dat.stat;
+        };
+        dot.onmouseleave = () => {
+          if (!tooltip) return;
+          tooltip.style.opacity = '0';
+          document.getElementById('gs-most').textContent = 'Global Atlas';
+          document.getElementById('gs-most-sub').textContent = 'Rotate and hover to explore';
+        };
+        sphere.appendChild(dot);
+      });
+    }
+
+    function initCanvasAtlasFallback(sphere, tooltip, gtName, gtThreat, gtStat) {
+      if (typeof Path2D === 'undefined') return Promise.reject(new Error('path2d-missing'));
+      return loadAtlasFeaturesForCanvas().then(features => {
+        if (!features || !features.length) throw new Error('no-features');
+        atlasStatus = 'fallback-canvas';
+        sphere.innerHTML = '';
+        sphere.classList.add('atlas-canvas-active');
+        const canvas = document.createElement('canvas');
+        canvas.className = 'atlas-local-canvas';
+        sphere.appendChild(canvas);
+
+        const state = {
+          canvas,
+          ctx: canvas.getContext('2d'),
+          dpr: Math.min(window.devicePixelRatio || 1, 1.5),
+          width: 0,
+          height: 0,
+          cx: 0,
+          cy: 0,
+          radius: 0,
+          rotLng: 8,
+          rotLat: 12,
+          dragging: false,
+          lastX: 0,
+          lastY: 0,
+          hover: null,
+          drawnPaths: [],
+          features: features.map(f => ({ ...f, __code: getFeatureCodeFromAtlas(f), __center: getFeatureCenter(f) }))
+        };
+        if (!state.ctx) throw new Error('canvas-2d-missing');
+        atlasCanvasRedraw = () => drawCanvasAtlas(state);
+
+        const setHover = (hit) => {
+          if (!tooltip || !gtName || !gtThreat || !gtStat) return;
+          if (!hit) {
+            tooltip.style.opacity = '0';
+            document.getElementById('gs-most').textContent = 'Global Atlas';
+            document.getElementById('gs-most-sub').textContent = 'Drag to rotate and hover a country';
+            return;
+          }
+          const dat = hit.data || getCountryDisplayData(hit.feature.__code, hit.feature);
+          gtName.textContent = dat.name;
+          gtThreat.textContent = dat.threat;
+          gtStat.textContent = dat.stat;
+          tooltip.style.opacity = '1';
+          document.getElementById('gs-most').textContent = dat.name;
+          document.getElementById('gs-most-sub').textContent = dat.stat;
+        };
+
+        const resizeCanvas = () => {
+          const rect = sphere.getBoundingClientRect();
+          state.width = Math.max(2, Math.round(rect.width * state.dpr));
+          state.height = Math.max(2, Math.round(rect.height * state.dpr));
+          canvas.width = state.width;
+          canvas.height = state.height;
+          drawCanvasAtlas(state);
+        };
+
+        const hitTest = (x, y) => {
+          const ctx = state.ctx;
+          if (!ctx || !state.drawnPaths.length) return null;
+          for (let i = state.drawnPaths.length - 1; i >= 0; i--) {
+            const row = state.drawnPaths[i];
+            if (ctx.isPointInPath(row.path, x, y)) return row;
+          }
+          return null;
+        };
+
+        canvas.onpointerdown = (e) => {
+          state.dragging = true;
+          state.lastX = e.clientX;
+          state.lastY = e.clientY;
+          sphere.classList.add('dragging');
+          if (tooltip) tooltip.style.opacity = '0';
+          if (canvas.setPointerCapture) {
+            try { canvas.setPointerCapture(e.pointerId); } catch (_) { }
+          }
+        };
+
+        canvas.onpointermove = (e) => {
+          const rect = canvas.getBoundingClientRect();
+          const px = (e.clientX - rect.left) * state.dpr;
+          const py = (e.clientY - rect.top) * state.dpr;
+
+          if (state.dragging) {
+            const dx = e.clientX - state.lastX;
+            const dy = e.clientY - state.lastY;
+            state.lastX = e.clientX;
+            state.lastY = e.clientY;
+            state.rotLng = (((state.rotLng - dx * 0.42) + 540) % 360) - 180;
+            state.rotLat = clamp(state.rotLat + dy * 0.32, -78, 78);
+            state.hover = null;
+            drawCanvasAtlas(state);
+            return;
+          }
+
+          const hit = hitTest(px, py);
+          const changed = (!hit && state.hover) || (hit && (!state.hover || state.hover.feature !== hit.feature));
+          if (changed) {
+            state.hover = hit;
+            drawCanvasAtlas(state);
+            setHover(hit);
+          }
+        };
+
+        canvas.onpointerup = (e) => {
+          state.dragging = false;
+          sphere.classList.remove('dragging');
+          if (canvas.releasePointerCapture) {
+            try { canvas.releasePointerCapture(e.pointerId); } catch (_) { }
+          }
+        };
+        canvas.onpointercancel = () => {
+          state.dragging = false;
+          sphere.classList.remove('dragging');
+        };
+        canvas.onpointerleave = () => {
+          if (state.dragging) return;
+          state.hover = null;
+          drawCanvasAtlas(state);
+          setHover(null);
+        };
+
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        document.getElementById('gs-most-sub').textContent = 'Drag to rotate and hover a country';
+      });
+    }
+
+    function renderAtlasFallback(reason) {
+      const container = document.getElementById('globe-container');
+      if (!container) return;
+      atlasStatus = 'fallback';
+      atlasFailureReason = reason || atlasFailureReason || 'fallback';
+
+      const tooltip = document.getElementById('globe-tooltip');
+      const gtName = document.getElementById('gt-name');
+      const gtThreat = document.getElementById('gt-threat');
+      const gtStat = document.getElementById('gt-stat');
+      if (tooltip && tooltip.parentElement !== container) {
+        container.appendChild(tooltip);
+      }
+
+      Array.from(container.children).forEach(child => {
+        if (child.id !== 'globe-tooltip') child.remove();
+      });
+
+      const wrap = document.createElement('div');
+      wrap.className = 'atlas-local-wrap';
+      wrap.innerHTML = `
+        <div class="atlas-local-sphere" id="atlas-local-sphere"></div>
+        <div class="atlas-local-note">
+          Interactive atlas mode
+        </div>
+      `;
+      container.appendChild(wrap);
+
+      const sphere = wrap.querySelector('#atlas-local-sphere');
+      if (!sphere) return;
+
+      initCanvasAtlasFallback(sphere, tooltip, gtName, gtThreat, gtStat)
+        .catch(() => renderDotAtlasFallback(sphere, tooltip, gtName, gtThreat, gtStat));
+
+      container.onmousemove = (e) => {
+        if (!tooltip) return;
+        const rect = container.getBoundingClientRect();
+        let x = e.clientX - rect.left + 16;
+        let y = e.clientY - rect.top + 16;
+        if (x + 240 > rect.width) x = e.clientX - rect.left - 250;
+        if (y + 140 > rect.height) y = e.clientY - rect.top - 150;
+        tooltip.style.left = x + 'px';
+        tooltip.style.top = y + 'px';
+      };
+    }
+
+    function buildCodeMap() {
+      // ISO numeric -> ISO alpha-2 mapping for commonly known countries
+      return {
+        10: 'AQ', 304: 'GL', 50: 'BD', 608: 'PH', 356: 'IN', 231: 'ET', 462: 'MV', 36: 'AU', 76: 'BR', 156: 'CN', 840: 'US', 276: 'DE', 578: 'NO', 352: 'IS', 643: 'RU', 180: 'CG', 586: 'PK', 404: 'KE', 524: 'NP',
+        8: 'AL', 12: 'DZ', 24: 'AO', 32: 'AR', 40: 'AT', 56: 'BE', 64: 'BT', 68: 'BO', 70: 'BA', 72: 'BW', 96: 'BN', 100: 'BG', 116: 'KH', 120: 'CM', 124: 'CA', 140: 'CF', 148: 'TD', 152: 'CL', 170: 'CO', 188: 'CR', 192: 'CU', 204: 'BJ', 818: 'EG', 222: 'SV', 232: 'ER', 233: 'EE', 246: 'FI', 250: 'FR', 266: 'GA', 288: 'GH', 300: 'GR', 320: 'GT', 324: 'GN', 332: 'HT', 340: 'HN', 348: 'HU', 360: 'ID', 368: 'IQ', 372: 'IE', 376: 'IL', 380: 'IT', 388: 'JM', 392: 'JP', 400: 'JO', 398: 'KZ', 408: 'KP', 410: 'KR', 414: 'KW', 418: 'LA', 422: 'LB', 430: 'LR', 434: 'LY', 450: 'MG', 484: 'MX', 496: 'MN', 504: 'MA', 508: 'MZ', 516: 'NA', 524: 'NP', 528: 'NL', 540: 'NC', 554: 'NZ', 558: 'NI', 562: 'NE', 566: 'NG', 600: 'PY', 604: 'PE', 616: 'PL', 620: 'PT', 630: 'PR', 634: 'QA', 642: 'RO', 646: 'RW', 682: 'SA', 686: 'SN', 694: 'SL', 706: 'SO', 710: 'ZA', 724: 'ES', 752: 'SE', 756: 'CH', 760: 'SY', 762: 'TJ', 764: 'TH', 788: 'TN', 792: 'TR', 800: 'UG', 804: 'UA', 784: 'AE', 826: 'GB', 858: 'UY', 860: 'UZ', 862: 'VE', 704: 'VN', 887: 'YE', 894: 'ZM', 716: 'ZW'
+      };
+    }
+
+    function updateGlobeMetric() {
+      currentGlobeMetric = document.getElementById('globe-metric').value;
+      refreshGlobeRendering();
+    }
+
+    // ─── EVERYDAY LIFE MODE ───
+    let lifeMode = false;
+    function toggleMode() {
+      lifeMode = !lifeMode;
+      document.getElementById('mode-switch').classList.toggle('on', lifeMode);
+      document.getElementById('sliders-science').style.display = lifeMode ? 'none' : 'block';
+      document.getElementById('sliders-life').style.display = lifeMode ? 'block' : 'none';
+      document.getElementById('results-science').style.display = lifeMode ? 'none' : 'block';
+      document.getElementById('results-life').style.display = lifeMode ? 'block' : 'none';
+      const sciLabel = document.getElementById('mode-label-sci');
+      const lifeLabel = document.getElementById('mode-label-life');
+      sciLabel.style.color = lifeMode ? '' : 'var(--ember)';
+      sciLabel.style.fontWeight = lifeMode ? '' : '700';
+      lifeLabel.style.color = lifeMode ? 'var(--ember)' : '';
+      lifeLabel.style.fontWeight = lifeMode ? '700' : '';
+      if (lifeMode) renderLife();
+      else render();
+    }
+
+    function fmtNum(n) {
+      if (n >= 1e9) return (n / 1e9).toFixed(2) + 'B';
+      if (n >= 1e6) return (n / 1e6).toFixed(2) + 'M';
+      if (n >= 1e3) return (n / 1e3).toFixed(1) + 'K';
+      return n.toFixed(n < 10 ? 1 : 0);
+    }
+
+    function computeLifestyleScenario(shower, trips, meat, energy, trees, people) {
+      const personScale = clamp(Math.log10(people + 1) / 6, 0, 1);
+      const habitScore =
+        (shower / 10) * 0.16 +
+        (trips / 14) * 0.28 +
+        (meat / 7) * 0.2 +
+        (energy / 10) * 0.18 +
+        (trees / 50) * 0.18;
+      const adoption = clamp(habitScore * personScale, 0, 1);
+
+      const co2 = clamp(BASELINE_SCENARIO.co2 - adoption * 120, 300, 800);
+      const ch4 = clamp(BASELINE_SCENARIO.ch4 - adoption * 650, 900, 4000);
+      const n2o = clamp(BASELINE_SCENARIO.n2o - adoption * 55, 260, 500);
+      const ren = clamp(BASELINE_SCENARIO.ren + adoption * 65, 0, 100);
+      const waste = clamp(BASELINE_SCENARIO.waste + adoption * 60, 0, 60);
+      const def = clamp(BASELINE_SCENARIO.def - adoption * 0.28, 0, 2);
+
+      const out = compute(co2, ch4, n2o, ren, waste, def);
+      return { ...out, co2, ch4, n2o, ren, waste, def, adoption };
+    }
+
+    function updateLifeClimateMetrics(out, people) {
+      setCardStatus('mc-life-rf', out.rf > 2.8 ? 'bad' : out.rf > 2.0 ? 'warn' : 'good');
+      setCardStatus('mc-life-dt', out.dT > 2 ? 'bad' : out.dT > 1.5 ? 'warn' : 'good');
+      setCardStatus('mc-life-slr', out.slr > 0.5 ? 'bad' : out.slr > 0.25 ? 'warn' : 'good');
+      setCardStatus('mc-life-ph', out.pH < 8.0 ? 'bad' : out.pH < 8.1 ? 'warn' : 'good');
+
+      document.getElementById('life-r-rf').textContent = r1(out.rf) + ' W/m²';
+      document.getElementById('life-r-dt').textContent = '+' + r1(out.dT) + '°C';
+      document.getElementById('life-r-slr').textContent = '+' + r2(out.slr) + ' m';
+      document.getElementById('life-r-ph').textContent = r2(out.pH);
+
+      document.getElementById('life-r-rf-c').textContent = 'Modeled from ' + fmtNum(people) + ' people';
+      document.getElementById('life-r-dt-c').textContent = out.dT > 2 ? 'High warming risk' : out.dT > 1.5 ? 'Above Paris target' : 'Closer to 1.5°C';
+      document.getElementById('life-r-slr-c').textContent = out.slr > 0.5 ? 'High coastal pressure' : out.slr > 0.25 ? 'Moderate coastal pressure' : 'Lower coastal pressure';
+      document.getElementById('life-r-ph-c').textContent = out.pH < 8.0 ? 'Acidification accelerating' : 'Pre-industrial: 8.20 · -' + r2(8.2 - out.pH) + ' units';
+    }
+
+    function updateLifeBreakdown(parts) {
+      const total = Math.max(1, parts.shower + parts.trips + parts.meat + parts.energy + parts.trees);
+      const rows = [
+        { key: 'shower', value: parts.shower },
+        { key: 'trips', value: parts.trips },
+        { key: 'meat', value: parts.meat },
+        { key: 'energy', value: parts.energy },
+        { key: 'trees', value: parts.trees }
+      ];
+      rows.forEach(row => {
+        const pct = (row.value / total) * 100;
+        const fill = document.getElementById('life-fill-' + row.key);
+        const val = document.getElementById('life-val-' + row.key);
+        if (fill) fill.style.width = pct.toFixed(1) + '%';
+        if (val) val.textContent = row.value.toFixed(row.value >= 100 ? 0 : 1) + ' kg';
+      });
+    }
+
+    function renderLife() {
+      const shower = +document.getElementById('s-shower').value;
+      const trips = +document.getElementById('s-trips').value;
+      const meat = +document.getElementById('s-meat').value;
+      const energy = +document.getElementById('s-energy').value;
+      const trees = +document.getElementById('s-trees').value;
+      const people = +document.getElementById('s-people').value;
+
+      document.getElementById('v-shower').textContent = shower + ' min';
+      document.getElementById('v-trips').textContent = trips + ' trips/wk';
+      document.getElementById('v-meat').textContent = meat + ' days';
+      document.getElementById('v-energy').textContent = energy;
+      document.getElementById('v-trees').textContent = trees;
+      const pLabel = people >= 1e6 ? (people / 1e6).toFixed(1) + 'M' : people >= 1e3 ? (people / 1e3).toFixed(1) + 'K' : people;
+      document.getElementById('v-people').textContent = pLabel;
+
+      const showerWaterL = shower * 8 * 365;
+      const showerCO2 = shower * 0.05 * 365;
+      const tripsCO2 = trips * 2.4 * 52;
+      const tripsKm = trips * 12 * 52;
+      const meatCO2 = meat * 1.8 * 52;
+      const energyCO2 = energy * 50;
+      const energyKwh = energy * 150;
+      const treesCO2 = trees * 21;
+
+      const totalCO2kg = showerCO2 + tripsCO2 + meatCO2 + energyCO2 + treesCO2;
+      const totalWater = showerWaterL;
+      const totalKm = tripsKm;
+
+      document.getElementById('r-water').textContent = totalWater >= 1000 ? (totalWater / 1000).toFixed(1) + 'K L' : totalWater.toFixed(0) + ' L';
+      document.getElementById('r-water-c').textContent = Math.round(showerWaterL / 0.25) + ' glasses/day';
+      document.getElementById('r-co2life').textContent = totalCO2kg >= 1000 ? (totalCO2kg / 1000).toFixed(2) + 't' : totalCO2kg.toFixed(0) + ' kg';
+      document.getElementById('r-co2life-c').textContent = 'per person / year';
+      document.getElementById('r-carlife').textContent = fmtNum(totalKm) + ' km';
+      document.getElementById('r-carlife-c').textContent = 'car-equivalent offset';
+      document.getElementById('r-energylife').textContent = fmtNum(energyKwh) + ' kWh';
+      document.getElementById('r-energylife-c').textContent = 'home energy saved/yr';
+
+      const popWaterGlasses = Math.round((totalWater * people) / 0.25);
+      const popCO2t = (totalCO2kg * people / 1000);
+      const popTreesEq = Math.round(totalCO2kg * people / 21);
+
+      document.getElementById('pop-scale-title').textContent =
+        `If ${pLabel} ${people === 1 ? 'person' : 'people'} do${people === 1 ? 'es' : ''} this every day...`;
+      document.getElementById('pop-water').textContent = fmtNum(popWaterGlasses);
+      document.getElementById('pop-co2').textContent = fmtNum(popCO2t);
+      document.getElementById('pop-trees').textContent = fmtNum(popTreesEq);
+
+      let narrative = '';
+      if (totalCO2kg === 0 && totalWater === 0) {
+        narrative = 'Move the sliders above to see your personal and collective climate impact.';
+      } else {
+        narrative = `${pLabel} ${people === 1 ? 'person' : 'people'} following these habits save `;
+        narrative += `<strong>${fmtNum(popWaterGlasses)} glasses of water</strong> every single day`;
+        if (popCO2t > 0) narrative += `, avoid <strong>${fmtNum(popCO2t)} tonnes of CO2</strong> per year`;
+        if (popTreesEq > 100) narrative += `, equivalent to planting <strong>${fmtNum(popTreesEq)} trees</strong>`;
+        narrative += '.';
+        if (people >= 1000) narrative += ` That is comparable to taking <strong>${fmtNum(Math.round(tripsCO2 * people / 1000 * 4.5))} cars off the road</strong> for a year.`;
+      }
+      document.getElementById('pop-narrative').innerHTML = narrative;
+
+      updateLifeBreakdown({
+        shower: showerCO2,
+        trips: tripsCO2,
+        meat: meatCO2,
+        energy: energyCO2,
+        trees: treesCO2
+      });
+
+      const scenario = computeLifestyleScenario(shower, trips, meat, energy, trees, people);
+      commitScenario(scenario);
+      updateLifeClimateMetrics(scenario, people);
+      updateInsights(scenario, scenario.co2, scenario.ch4, scenario.ren, scenario.waste, scenario.def);
+    }
+
+    function initParticles() {
+      const colors = ['rgba(201,76,30,0.18)', 'rgba(74,144,184,0.14)', 'rgba(45,90,39,0.14)', 'rgba(212,135,10,0.12)'];
+      for (let i = 0; i < 12; i++) {
+        const p = document.createElement('div');
+        p.className = 'particle';
+        p.style.cssText = `left:${Math.random() * 100}vw;animation-delay:${Math.random() * 12}s;animation-duration:${10 + Math.random() * 8}s;background:${colors[i % colors.length]};width:${3 + Math.random() * 4}px;height:${3 + Math.random() * 4}px`;
+        document.body.appendChild(p);
+      }
+    }
+
+    // ─── SCROLL PROGRESS ───
+    function initScrollProgress() {
+      const bar = document.createElement('div');
+      bar.className = 'scroll-progress';
+      document.body.appendChild(bar);
+      window.addEventListener('scroll', () => {
+        const pct = window.scrollY / (document.documentElement.scrollHeight - window.innerHeight) * 100;
+        bar.style.width = Math.min(100, pct) + '%';
+      }, { passive: true });
+    }
+
+    // ─── INIT ───
+    function resetSim() {
+      document.getElementById('s-co2').value = 420;
+      document.getElementById('s-ch4').value = 1900;
+      document.getElementById('s-n2o').value = 335;
+      document.getElementById('s-ren').value = 20;
+      document.getElementById('s-waste').value = 0;
+      document.getElementById('s-def').value = 0.3;
+      document.getElementById('s-shower').value = 0;
+      document.getElementById('s-trips').value = 0;
+      document.getElementById('s-meat').value = 0;
+      document.getElementById('s-energy').value = 0;
+      document.getElementById('s-trees').value = 0;
+      document.getElementById('s-people').value = 1;
+      if (lifeMode) renderLife();
+      else render();
+    }
+
+    ['s-co2', 's-ch4', 's-n2o', 's-ren', 's-waste', 's-def'].forEach(id => {
+      document.getElementById(id).addEventListener('input', render);
+    });
+
+    function initMotion() {
+      const revealTargets = [
+        '.hero-left', '.hero-right', '#about .about-left', '#about .about-card',
+        '#trends .news-feature', '#trends .news-item', '#simulator .sim-controls',
+        '#simulator .metric-card', '#simulator .chart-card', '#simulator .insights-card'
+      ];
+      revealTargets.forEach(sel => {
+        document.querySelectorAll(sel).forEach(el => el.classList.add('reveal'));
+      });
+      const observer = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) entry.target.classList.add('in');
+        });
+      }, { threshold: 0.14, rootMargin: '0px 0px -30px 0px' });
+      document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+      const parallaxEls = [...document.querySelectorAll('[data-parallax]')];
+      const onScrollParallax = () => {
+        const y = window.scrollY;
+        parallaxEls.forEach(el => {
+          const speed = parseFloat(el.getAttribute('data-parallax') || '0');
+          el.style.transform = `translate3d(0,${(y * speed).toFixed(2)}px,0)`;
+        });
+      };
+      onScrollParallax();
+      window.addEventListener('scroll', onScrollParallax, { passive: true });
+    }
+
+    function initTheme() {
+      const btn = document.getElementById('theme-toggle');
+      if (!btn) return;
+      const stored = localStorage.getItem('theme');
+      const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const dark = stored ? stored === 'dark' : prefersDark;
+      document.body.classList.toggle('dark', dark);
+      btn.classList.toggle('dark', dark);
+      btn.classList.toggle('light', !dark);
+      applyThemeToCharts(dark);
+      btn.addEventListener('click', () => {
+        const nowDark = !document.body.classList.contains('dark');
+        document.body.classList.toggle('dark', nowDark);
+        localStorage.setItem('theme', nowDark ? 'dark' : 'light');
+        btn.classList.toggle('dark', nowDark);
+        btn.classList.toggle('light', !nowDark);
+        applyThemeToCharts(nowDark);
+      });
+    }
+
+    window.addEventListener('scroll', () => {
+      const sections = ['home', 'about', 'trends', 'simulator'];
+      let cur = 'home';
+      sections.forEach(id => {
+        const el = document.getElementById(id);
+        if (el && window.scrollY >= el.offsetTop - 120) cur = id;
+      });
+      document.querySelectorAll('.nav-link').forEach(a => {
+        a.classList.toggle('active', a.getAttribute('href') === '#' + cur);
+      });
+    });
+
+    initCharts();
+    initTheme();
+    initMotion();
+    initParticles();
+    initScrollProgress();
+    render();
+
+    function bootstrapAtlas() {
+      atlasStatus = 'bootstrapping';
+      atlasFailureReason = '';
+      ensureAtlasDependencies()
+        .then(() => {
+          initGlobe();
+          setTimeout(ensureAtlasMounted, 2200);
+        })
+        .catch(err => {
+          renderAtlasFallback('Dependency load failed: ' + atlasErrorText(err));
+        });
+    }
+
+    function ensureAtlasMounted() {
+      const container = document.getElementById('globe-container');
+      if (!container) return;
+      if (atlasStatus === 'mounted' || atlasStatus === 'mounted-point') return;
+      const hasCanvas = !!container.querySelector('canvas');
+      const hasFallback = !!container.querySelector('.atlas-local-wrap');
+      if (hasCanvas) {
+        atlasStatus = 'mounted';
+        atlasFailureReason = '';
+        return;
+      }
+      if (!hasFallback) {
+        renderAtlasFallback('Atlas did not mount (' + (atlasFailureReason || 'unknown') + ')');
+      }
+    }
+
+    // Init globe after a short delay to let page render first
+    setTimeout(() => {
+      bootstrapAtlas();
+    }, 300);
+  </script>
+</body>
+
+</html>
